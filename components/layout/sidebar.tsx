@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import {
   LayoutDashboard, Building2, DollarSign, FileText, BarChart3,
-  LogOut, ShieldCheck, CreditCard, Bell, BellOff, BellRing, Users, Settings, Briefcase,
+  LogOut, ShieldCheck, CreditCard, Bell, BellOff, BellRing, Users, Settings, Briefcase, Menu, X,
 } from "lucide-react";
 import { createSupabaseBrowser } from "@/lib/supabase-browser";
 import { useEffect, useRef, useState, useCallback } from "react";
@@ -18,11 +18,15 @@ export function Sidebar() {
   const [newLeadsCount, setNewLeadsCount] = useState(0);
   const [permission, setPermission] = useState<NotificationPermission>("default");
   const [enabled, setEnabled] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   const prevCount = useRef<number | null>(null);
   const enabledRef = useRef(false);
 
   useEffect(() => { enabledRef.current = enabled; }, [enabled]);
+
+  // Close the mobile menu whenever the page changes
+  useEffect(() => { setMobileOpen(false); }, [pathname]);
 
   // Load permission + stored preference on mount
   useEffect(() => {
@@ -147,8 +151,8 @@ export function Sidebar() {
     );
   }
 
-  return (
-    <aside className="hidden md:flex w-60 bg-slate-900 flex-col h-screen sticky top-0">
+  const panel = (
+    <>
       <div className="p-5 border-b border-slate-800">
         <div className="flex items-center gap-2">
           <div className="bg-purple-600 p-2 rounded-lg">
@@ -196,6 +200,52 @@ export function Sidebar() {
           Sign out
         </button>
       </div>
-    </aside>
+    </>
+  );
+
+  return (
+    <>
+      {/* Desktop sidebar */}
+      <aside className="hidden md:flex w-60 bg-slate-900 flex-col h-screen sticky top-0">
+        {panel}
+      </aside>
+
+      {/* Mobile top bar */}
+      <div className="md:hidden sticky top-0 z-40 flex items-center justify-between bg-slate-900 px-4 py-3">
+        <div className="flex items-center gap-2">
+          <div className="bg-purple-600 p-1.5 rounded-lg">
+            <ShieldCheck className="w-4 h-4 text-white" />
+          </div>
+          <span className="text-white font-bold text-sm">ELEVATE <span className="text-purple-400">ADMIN</span></span>
+        </div>
+        <button
+          onClick={() => setMobileOpen(true)}
+          aria-label="Open menu"
+          className="relative text-white p-2 -mr-2 rounded-lg hover:bg-slate-800"
+        >
+          <Menu className="w-6 h-6" />
+          {pendingCount + newLeadsCount > 0 && (
+            <span className="absolute top-1 right-1 bg-red-500 w-2.5 h-2.5 rounded-full" />
+          )}
+        </button>
+      </div>
+
+      {/* Mobile slide-out menu */}
+      {mobileOpen && (
+        <div className="md:hidden fixed inset-0 z-50 flex">
+          <div className="absolute inset-0 bg-black/50" onClick={() => setMobileOpen(false)} />
+          <aside className="relative w-72 max-w-[85%] bg-slate-900 flex flex-col h-full overflow-y-auto">
+            <button
+              onClick={() => setMobileOpen(false)}
+              aria-label="Close menu"
+              className="absolute top-4 right-3 text-slate-400 hover:text-white p-1"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            {panel}
+          </aside>
+        </div>
+      )}
+    </>
   );
 }
