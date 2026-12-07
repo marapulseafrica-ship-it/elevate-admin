@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { sendEmail } from "@/lib/email";
 import { renderToBuffer } from "@react-pdf/renderer";
 import { InvoicePDF } from "@/components/invoices/invoice-pdf";
+import { paidAmountLabel, currencyForCountry } from "@/lib/money";
 
 const TIER_MONTHS: Record<string, number> = { starter: 3, basic: 1, pro: 1, premium: 1 };
 
@@ -59,7 +60,9 @@ export async function POST(_req: NextRequest, { params }: { params: { id: string
     paid_at: now.toISOString(),
     plan: payment.plan,
     amount_usd: Number(payment.amount_usd),
-    amount_zmw: Number(payment.amount_zmw) || Number(payment.amount_usd) * zmwRate,
+    amount_zmw: Number(payment.amount_zmw) || (currencyForCountry(restaurant?.country) === "ZMW" ? Number(payment.amount_usd) * zmwRate : null),
+    amount_local: payment.amount_local != null ? Number(payment.amount_local) : null,
+    currency: payment.currency && payment.currency !== "USD" ? payment.currency : currencyForCountry(restaurant?.country),
     notes: `Payment reference: ${payment.customer_tx_id ?? payment.flw_tx_ref ?? "N/A"}`,
   };
 
@@ -85,7 +88,7 @@ export async function POST(_req: NextRequest, { params }: { params: { id: string
   // Email restaurant owner with receipt attached
   if (restaurant?.email) {
     const planLabel = payment.plan.charAt(0).toUpperCase() + payment.plan.slice(1);
-    const zmwAmount = receiptInvoice.amount_zmw.toFixed(0);
+    const paidLabel = paidAmountLabel(payment as any);
 
     const attachments = receiptBuffer
       ? [{ filename: `${receiptInvoice.invoice_number}.pdf`, content: receiptBuffer }]
@@ -106,7 +109,7 @@ export async function POST(_req: NextRequest, { params }: { params: { id: string
           <tr><td style="padding:8px 0;color:#64748b;border-bottom:1px solid #f1f5f9;">Plan</td>
               <td style="padding:8px 0;font-weight:600;text-align:right;border-bottom:1px solid #f1f5f9;text-transform:capitalize;">${payment.plan}</td></tr>
           <tr><td style="padding:8px 0;color:#64748b;border-bottom:1px solid #f1f5f9;">Amount paid</td>
-              <td style="padding:8px 0;font-weight:600;text-align:right;border-bottom:1px solid #f1f5f9;">ZMW ${zmwAmount}</td></tr>
+              <td style="padding:8px 0;font-weight:600;text-align:right;border-bottom:1px solid #f1f5f9;">${paidLabel}</td></tr>
           <tr><td style="padding:8px 0;color:#64748b;border-bottom:1px solid #f1f5f9;">Receipt #</td>
               <td style="padding:8px 0;font-weight:600;text-align:right;border-bottom:1px solid #f1f5f9;font-family:monospace;">${receiptInvoice.invoice_number}</td></tr>
           <tr><td style="padding:8px 0;color:#64748b;">Expires</td>

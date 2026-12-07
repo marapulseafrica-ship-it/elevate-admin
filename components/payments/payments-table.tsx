@@ -1,4 +1,5 @@
 "use client";
+import { paidAmountLabel } from "@/lib/money";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
@@ -58,7 +59,7 @@ export function PaymentsTable({ payments }: { payments: any[] }) {
               </div>
               <div className="text-right flex-shrink-0">
                 <p className="text-base font-bold text-slate-800">
-                  {p.amount_zmw ? `ZMW ${Number(p.amount_zmw).toFixed(0)}` : `$${p.amount_usd}`}
+                  {paidAmountLabel(p as any)}
                 </p>
                 {p.amount_zmw && <p className="text-xs text-slate-400">${Number(p.amount_usd).toFixed(2)} USD</p>}
               </div>

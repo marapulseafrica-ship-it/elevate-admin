@@ -1,5 +1,6 @@
 export const dynamic = 'force-dynamic';
 
+import { paidAmountLabel } from "@/lib/money";
 import { supabaseAdmin } from "@/lib/supabase";
 import { getRestaurantStats } from "@/lib/queries/restaurants";
 import { getRevenueData } from "@/lib/queries/finance";
@@ -97,7 +98,7 @@ export default async function OverviewPage() {
                 </div>
                 <div className="text-right">
                   <p className="text-sm font-semibold text-slate-800">
-                    {p.amount_zmw ? `ZMW ${Number(p.amount_zmw).toFixed(0)}` : `$${p.amount_usd}`}
+                    {paidAmountLabel(p as any)}
                   </p>
                   <p className="text-xs text-slate-400">{format(new Date(p.created_at), "d MMM")}</p>
                 </div>

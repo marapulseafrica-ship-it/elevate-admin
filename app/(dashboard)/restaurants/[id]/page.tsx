@@ -1,5 +1,6 @@
 export const dynamic = 'force-dynamic';
 
+import { paidAmountLabel } from "@/lib/money";
 import { getRestaurantDetail } from "@/lib/queries/restaurants";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -91,7 +92,7 @@ export default async function RestaurantDetailPage({ params }: { params: { id: s
               <div key={p.id} className="px-5 py-2.5 flex justify-between items-center">
                 <div className="text-xs font-medium capitalize text-slate-700">{p.plan}</div>
                 <div className="text-right">
-                  <div className="text-xs font-semibold text-slate-800">{p.amount_zmw ? `ZMW ${Number(p.amount_zmw).toFixed(0)}` : `$${p.amount_usd}`}</div>
+                  <div className="text-xs font-semibold text-slate-800">{paidAmountLabel(p as any)}</div>
                   <div className="text-xs text-slate-400">{p.completed_at ? format(new Date(p.completed_at), "d MMM yyyy") : "—"}</div>
                 </div>
               </div>

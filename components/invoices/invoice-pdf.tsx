@@ -1,3 +1,4 @@
+import { formatMoney, currencyForCountry, airtelNumberForCountry } from "@/lib/money";
 import { Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
 
 // Brand colours extracted from logo
@@ -130,6 +131,8 @@ interface InvoicePDFProps {
     plan: string;
     amount_usd: number;
     amount_zmw?: number | null;
+    amount_local?: number | null;
+    currency?: string | null;
     notes?: string | null;
   };
   restaurant: {
@@ -154,7 +157,12 @@ const PLAN_DESC: Record<string, string> = {
 
 export function InvoicePDF({ invoice, restaurant, zmwRate = 27, type = "invoice" }: InvoicePDFProps) {
   const isReceipt = type === "receipt";
-  const zmw = invoice.amount_zmw ?? invoice.amount_usd * zmwRate;
+  const localCurrency = invoice.currency ?? currencyForCountry(restaurant.country);
+  const localAmount: number | null =
+    invoice.amount_local ??
+    (localCurrency === "ZMW" ? (invoice.amount_zmw ?? invoice.amount_usd * zmwRate) : null);
+  const localLabel = localAmount != null ? formatMoney(localAmount, localCurrency) : null;
+  const airtelNumber = airtelNumberForCountry(restaurant.country);
   const usd = Number(invoice.amount_usd);
   const docNumber = isReceipt ? invoice.invoice_number.replace("INV-", "REC-") : invoice.invoice_number;
   const issuedDate = fmt(invoice.issued_at);
@@ -279,9 +287,11 @@ export function InvoicePDF({ invoice, restaurant, zmwRate = 27, type = "invoice"
               <Text style={s.grandLabel}>{isReceipt ? "Amount Paid" : "Total Due"}</Text>
               <Text style={s.grandValue}>${usd.toFixed(2)}</Text>
             </View>
-            <View style={s.zmwLine}>
-              <Text style={s.zmwText}>Equivalent: ZMW {Number(zmw).toFixed(0)}</Text>
-            </View>
+            {localLabel && (
+              <View style={s.zmwLine}>
+                <Text style={s.zmwText}>Equivalent: {localLabel}</Text>
+              </View>
+            )}
           </View>
 
           {/* Payment instructions (invoice only) */}
@@ -289,7 +299,7 @@ export function InvoicePDF({ invoice, restaurant, zmwRate = 27, type = "invoice"
             <View style={s.payBox}>
               <Text style={s.payTitle}>Payment Instructions</Text>
               <Text style={s.payText}>
-                Send payment via Airtel Money to:  +260 978 350 824{"\n"}
+                Send payment via Airtel Money to:  {airtelNumber || "contact support@elevateaisolutionsagency.com"}{"\n"}
                 Reference: your invoice number {docNumber}{"\n"}
                 After payment, forward your transaction ID to: support@elevateaisolutionsagency.com
               </Text>
@@ -302,7 +312,7 @@ export function InvoicePDF({ invoice, restaurant, zmwRate = 27, type = "invoice"
               <Text style={s.payTitle}>Payment Details</Text>
               <Text style={s.payText}>
                 Method: Airtel Money{"\n"}
-                Amount paid: ZMW {Number(zmw).toFixed(0)} (USD ${usd.toFixed(2)}){"\n"}
+                Amount paid: {localLabel ? `${localLabel} (USD $${usd.toFixed(2)})` : `USD $${usd.toFixed(2)}`}{"\n"}
                 {invoice.notes ? `Reference: ${invoice.notes}` : ""}
               </Text>
             </View>

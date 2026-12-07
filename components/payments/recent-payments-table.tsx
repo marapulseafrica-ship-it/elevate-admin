@@ -1,4 +1,5 @@
 "use client";
+import { paidAmountLabel } from "@/lib/money";
 import { format } from "date-fns";
 import { CheckCircle, XCircle } from "lucide-react";
 
@@ -29,7 +30,7 @@ export function RecentPaymentsTable({ payments }: { payments: any[] }) {
               </td>
               <td className="px-5 py-3 text-sm capitalize text-slate-600">{p.plan}</td>
               <td className="px-5 py-3 text-sm font-semibold text-slate-800">
-                {p.amount_zmw ? `ZMW ${Number(p.amount_zmw).toFixed(0)}` : `$${p.amount_usd}`}
+                {paidAmountLabel(p as any)}
               </td>
               <td className="px-5 py-3 text-xs font-mono text-slate-600">{p.customer_tx_id ?? "—"}</td>
               <td className="px-5 py-3">
