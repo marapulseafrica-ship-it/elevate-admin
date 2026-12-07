@@ -1,9 +1,36 @@
 "use client";
 
+import { useTransition } from "react";
 import { format } from "date-fns";
+import { setAgentActive } from "@/app/actions/agents";
 
-const statusColor = (active: boolean) =>
-  active ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-500";
+function AgentStatus({ agentId, active, approved }: { agentId: string; active: boolean; approved: boolean }) {
+  const [pending, start] = useTransition();
+  const label = active ? "Active" : approved ? "Deactivated" : "Pending approval";
+  const badge = active
+    ? "bg-emerald-100 text-emerald-700"
+    : approved ? "bg-slate-100 text-slate-600" : "bg-amber-100 text-amber-700";
+  const action = active ? "Deactivate" : approved ? "Reactivate" : "Approve";
+  const btn = active
+    ? "border border-slate-300 text-slate-700 hover:bg-slate-100"
+    : "bg-emerald-600 text-white hover:bg-emerald-700";
+  return (
+    <div className="flex items-center gap-2 flex-wrap">
+      <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${badge}`}>{label}</span>
+      <button
+        type="button"
+        disabled={pending}
+        onClick={() => {
+          if (active && !confirm("Deactivate this agent? They will lose access to the agent portal.")) return;
+          start(() => setAgentActive(agentId, !active));
+        }}
+        className={`text-xs font-semibold px-2.5 py-1 rounded-md disabled:opacity-50 ${btn}`}
+      >
+        {pending ? "Saving…" : action}
+      </button>
+    </div>
+  );
+}
 
 export function AgentsTable({ overview, agents }: { overview: any[]; agents: any[] }) {
   if (overview.length === 0) {
@@ -50,9 +77,11 @@ export function AgentsTable({ overview, agents }: { overview: any[]; agents: any
                     : "—"}
                 </td>
                 <td className="px-6 py-4">
-                  <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${statusColor(row.is_active)}`}>
-                    {row.is_active ? "Active" : "Inactive"}
-                  </span>
+                  <AgentStatus
+                    agentId={row.agent_id}
+                    active={agent?.is_active ?? row.is_active}
+                    approved={!!agent?.approved_at}
+                  />
                 </td>
               </tr>
             );

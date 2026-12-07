@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { isAdminEmail } from "@/lib/admin-emails";
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
@@ -9,6 +10,7 @@ export async function middleware(req: NextRequest) {
   }
 
   const res = NextResponse.next();
+  const isApi = pathname.startsWith("/api/");
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -21,10 +23,21 @@ export async function middleware(req: NextRequest) {
     }
   );
 
-  const { data: { session } } = await supabase.auth.getSession();
+  // getUser() verifies the session with Supabase (getSession() only reads the cookie)
+  const { data: { user } } = await supabase.auth.getUser();
 
-  if (!session) {
+  if (!user) {
+    if (isApi) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
     return NextResponse.redirect(new URL("/login", req.url));
+  }
+
+  // Sales agent portal: any signed-in user; the agent layout checks they are an active agent.
+  if (pathname === "/agent" || pathname.startsWith("/agent/")) return res;
+
+  // Everything else (admin pages, server actions and every /api route) is admins only.
+  if (!isAdminEmail(user.email)) {
+    if (isApi) return NextResponse.json({ error: "Admins only" }, { status: 403 });
+    return NextResponse.redirect(new URL("/agent", req.url));
   }
 
   return res;

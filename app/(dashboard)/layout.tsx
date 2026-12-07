@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { createSupabaseServer } from "@/lib/supabase-server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { Sidebar } from "@/components/layout/sidebar";
+import { isAdminEmail } from "@/lib/admin-emails";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const supabase = createSupabaseServer();
@@ -17,13 +18,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
     if (agentRow) redirect("/agent");
   }
 
-  // Only approved admin emails may open the admin dashboard.
-  // Set ADMIN_EMAILS in Vercel (comma-separated) to change the list.
-  const allowed = (process.env.ADMIN_EMAILS ??
-    "marapulseafrica@gmail.com,kimaradaniel9@gmail.com,elevatealsolutionsagency@gmail.com")
-    .split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
-
-  if (!user || !allowed.includes((user.email ?? "").toLowerCase())) {
+  // Only approved admin emails may open the admin dashboard (see lib/admin-emails.ts).
+  if (!user || !isAdminEmail(user.email)) {
     redirect("/login?error=not_admin");
   }
 

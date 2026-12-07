@@ -15,14 +15,23 @@ export default async function AgentLayout({ children }: { children: React.ReactN
     .eq("user_id", user.id)
     .single();
 
-  if (!agent) redirect("/login");
+  if (!agent) redirect("/login?error=not_admin");
 
   if (!agent.is_active) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
         <div className="max-w-md w-full bg-white rounded-xl border shadow-sm p-8 text-center">
-          <h1 className="text-xl font-semibold mb-2 text-red-600">Account Deactivated</h1>
-          <p className="text-sm text-slate-600">Your sales agent account has been deactivated. Please contact ElevateAI for assistance.</p>
+          {agent.approved_at ? (
+            <>
+              <h1 className="text-xl font-semibold mb-2 text-red-600">Account Deactivated</h1>
+              <p className="text-sm text-slate-600">Your sales agent account has been deactivated. Please contact ElevateAI for assistance.</p>
+            </>
+          ) : (
+            <>
+              <h1 className="text-xl font-semibold mb-2 text-amber-600">Waiting for approval</h1>
+              <p className="text-sm text-slate-600">Thanks for signing up, {agent.full_name}! The ElevateAI team will review your details and activate your account. You&apos;ll be able to log in to the agent portal once you&apos;re approved.</p>
+            </>
+          )}
         </div>
       </div>
     );
