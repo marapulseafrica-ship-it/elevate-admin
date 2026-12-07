@@ -155,12 +155,12 @@ const PLAN_DESC: Record<string, string> = {
   setup_fee: "Setup Fee — One-time Onboarding",
 };
 
-export function InvoicePDF({ invoice, restaurant, zmwRate = 27, type = "invoice" }: InvoicePDFProps) {
+export function InvoicePDF({ invoice, restaurant, zmwRate, type = "invoice" }: InvoicePDFProps) {
   const isReceipt = type === "receipt";
   const localCurrency = invoice.currency ?? currencyForCountry(restaurant.country);
   const localAmount: number | null =
     invoice.amount_local ??
-    (localCurrency === "ZMW" ? (invoice.amount_zmw ?? invoice.amount_usd * zmwRate) : null);
+    (localCurrency === "ZMW" ? (invoice.amount_zmw ?? (zmwRate ? invoice.amount_usd * zmwRate : null)) : null);
   const localLabel = localAmount != null ? formatMoney(localAmount, localCurrency) : null;
   const airtelNumber = airtelNumberForCountry(restaurant.country);
   const usd = Number(invoice.amount_usd);

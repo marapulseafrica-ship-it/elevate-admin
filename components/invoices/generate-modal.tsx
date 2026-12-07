@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { X, Building2, UserPlus } from "lucide-react";
 import { createInvoice } from "@/app/actions/invoices";
@@ -10,11 +10,13 @@ const PLAN_PRICES: Record<string, number> = { starter: 15, basic: 25, pro: 45, p
 const PLAN_LABELS: Record<string, string> = {
   starter: "Starter", basic: "Basic", pro: "Pro", premium: "Premium", setup_fee: "Setup Fee (one-time)",
 };
-const ZMW_RATE = Number(process.env.NEXT_PUBLIC_ZMW_PER_USD ?? 27);
+const CURRENCIES = ["ZMW", "UGX"] as const;
+const currencyForCountry = (c?: string | null) => ((c ?? "ZM").toUpperCase() === "UG" ? "UGX" : "ZMW");
+const roundLocal = (n: number, cur: string) => (cur === "UGX" ? Math.ceil(n / 100) * 100 : Math.ceil(n));
 
 type ClientMode = "existing" | "external";
 
-export function GenerateModal({ restaurants }: { restaurants: { id: string; name: string; email: string }[] }) {
+export function GenerateModal({ restaurants }: { restaurants: { id: string; name: string; email: string; country?: string | null }[] }) {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -25,14 +27,37 @@ export function GenerateModal({ restaurants }: { restaurants: { id: string; name
     clientEmail: "",
     plan: "basic",
     amount_usd: "25",
-    amount_zmw: String(25 * ZMW_RATE),
+    amount_local: "",
+    currency: "ZMW",
     notes: "",
     due_at: "",
   });
+  const [rate, setRate] = useState<number | null>(null);
+  const [localEdited, setLocalEdited] = useState(false);
+
+  // Fetch today's live rate whenever the currency changes
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    setRate(null);
+    fetch(`/api/fx?currency=${form.currency}`)
+      .then((r) => r.json())
+      .then((d) => { if (!cancelled && d?.rate) setRate(Number(d.rate)); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [open, form.currency]);
+
+  // Keep the local amount in step with USD × live rate (unless typed over by hand)
+  useEffect(() => {
+    if (rate == null || localEdited) return;
+    const usd = parseFloat(form.amount_usd);
+    setForm((f) => ({ ...f, amount_local: usd > 0 ? String(roundLocal(usd * rate, f.currency)) : "" }));
+  }, [rate, form.amount_usd, form.currency, localEdited]);
 
   function handlePlanChange(plan: string) {
     const usd = PLAN_PRICES[plan] ?? 25;
-    setForm((f) => ({ ...f, plan, amount_usd: String(usd), amount_zmw: String(usd * ZMW_RATE) }));
+    setLocalEdited(false);
+    setForm((f) => ({ ...f, plan, amount_usd: String(usd) }));
   }
 
   function handleModeChange(mode: ClientMode) {
@@ -45,7 +70,8 @@ export function GenerateModal({ restaurants }: { restaurants: { id: string; name
     setOpen(false);
     setError(null);
     setClientMode("existing");
-    setForm({ restaurantId: "", clientName: "", clientEmail: "", plan: "basic", amount_usd: "25", amount_zmw: String(25 * ZMW_RATE), notes: "", due_at: "" });
+    setLocalEdited(false);
+    setForm({ restaurantId: "", clientName: "", clientEmail: "", plan: "basic", amount_usd: "25", amount_local: "", currency: "ZMW", notes: "", due_at: "" });
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -73,7 +99,9 @@ export function GenerateModal({ restaurants }: { restaurants: { id: string; name
         clientEmail: clientMode === "external" ? form.clientEmail.trim() : undefined,
         plan: form.plan,
         amount_usd: parseFloat(form.amount_usd),
-        amount_zmw: form.amount_zmw ? parseFloat(form.amount_zmw) : undefined,
+        amount_local: form.amount_local ? parseFloat(form.amount_local) : undefined,
+        currency: form.currency,
+        exchange_rate: rate ?? undefined,
         notes: form.notes || undefined,
         due_at: form.due_at || undefined,
       });
@@ -139,7 +167,11 @@ export function GenerateModal({ restaurants }: { restaurants: { id: string; name
               <label className="text-xs font-medium text-slate-500 block mb-1">Restaurant *</label>
               <select
                 value={form.restaurantId}
-                onChange={(e) => setForm((f) => ({ ...f, restaurantId: e.target.value }))}
+                onChange={(e) => {
+                  const r = restaurants.find((x) => x.id === e.target.value);
+                  setLocalEdited(false);
+                  setForm((f) => ({ ...f, restaurantId: e.target.value, currency: currencyForCountry(r?.country) }));
+                }}
                 className="w-full border rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-purple-400"
               >
                 <option value="">Select restaurant…</option>
@@ -213,15 +245,31 @@ export function GenerateModal({ restaurants }: { restaurants: { id: string; name
               />
             </div>
             <div>
-              <label className="text-xs font-medium text-slate-500 block mb-1">Amount (ZMW)</label>
+              <label className="text-xs font-medium text-slate-500 block mb-1 flex items-center gap-1">
+                Amount (
+                <select
+                  value={form.currency}
+                  onChange={(e) => { setLocalEdited(false); setForm((f) => ({ ...f, currency: e.target.value })); }}
+                  className="bg-transparent font-semibold text-slate-700 focus:outline-none"
+                >
+                  {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+                )
+              </label>
               <input
                 type="number" step="1" min="0"
-                value={form.amount_zmw}
-                onChange={(e) => setForm((f) => ({ ...f, amount_zmw: e.target.value }))}
+                value={form.amount_local}
+                placeholder={rate == null ? "Loading rate…" : ""}
+                onChange={(e) => { setLocalEdited(true); setForm((f) => ({ ...f, amount_local: e.target.value })); }}
                 className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
               />
             </div>
           </div>
+          <p className="text-xs text-slate-400 -mt-2">
+            {rate != null
+              ? `Today's rate: 1 USD = ${form.currency} ${rate.toLocaleString("en-US", { maximumFractionDigits: form.currency === "UGX" ? 0 : 2 })}`
+              : "Fetching today's exchange rate…"}
+          </p>
 
           {/* Notes */}
           <div>

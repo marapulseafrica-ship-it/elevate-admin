@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { renderToBuffer } from "@react-pdf/renderer";
 import { InvoicePDF } from "@/components/invoices/invoice-pdf";
+import { resolveLocalAmount } from "@/lib/fx";
+import { currencyForCountry } from "@/lib/money";
 import { unstable_noStore } from "next/cache";
 
 export async function GET(_req: NextRequest, { params }: { params: { id: string } }) {
@@ -23,10 +25,11 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
 
   const linked = (invoice as any).restaurants;
   const restaurant = linked ?? { name: invoice.client_name ?? "Client", email: invoice.client_email ?? "" };
-  const zmwRate = Number(process.env.NEXT_PUBLIC_ZMW_PER_USD ?? 27);
+  const local = await resolveLocalAmount(invoice, currencyForCountry(linked?.country));
+  const pdfInvoice = { ...invoice, currency: local.currency, amount_local: local.amount };
 
   const pdfBuffer = await renderToBuffer(
-    InvoicePDF({ invoice, restaurant, zmwRate, type: "receipt" }) as any
+    InvoicePDF({ invoice: pdfInvoice, restaurant, type: "receipt" }) as any
   );
 
   const receiptNumber = invoice.invoice_number.replace("INV-", "REC-");

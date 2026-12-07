@@ -3,7 +3,8 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { sendEmail } from "@/lib/email";
 import { renderToBuffer } from "@react-pdf/renderer";
 import { InvoicePDF } from "@/components/invoices/invoice-pdf";
-import { paidAmountLabel, currencyForCountry } from "@/lib/money";
+import { currencyForCountry, formatMoney } from "@/lib/money";
+import { resolveLocalAmount } from "@/lib/fx";
 
 const TIER_MONTHS: Record<string, number> = { starter: 3, basic: 1, pro: 1, premium: 1 };
 
@@ -23,7 +24,6 @@ export async function POST(_req: NextRequest, { params }: { params: { id: string
   const expiresAt = new Date(now);
   expiresAt.setMonth(expiresAt.getMonth() + months);
   const expiryStr = expiresAt.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
-  const zmwRate = Number(process.env.NEXT_PUBLIC_ZMW_PER_USD ?? 27);
   const restaurant = (payment as any).restaurants;
 
   // Mark payment completed
@@ -54,15 +54,15 @@ export async function POST(_req: NextRequest, { params }: { params: { id: string
     .neq("status", "paid");
 
   // Generate receipt PDF from payment data
+  const local = await resolveLocalAmount(payment, currencyForCountry(restaurant?.country));
   const receiptInvoice = {
     invoice_number: `REC-${now.getFullYear()}-${params.id.slice(0, 6).toUpperCase()}`,
     issued_at: now.toISOString(),
     paid_at: now.toISOString(),
     plan: payment.plan,
     amount_usd: Number(payment.amount_usd),
-    amount_zmw: Number(payment.amount_zmw) || (currencyForCountry(restaurant?.country) === "ZMW" ? Number(payment.amount_usd) * zmwRate : null),
-    amount_local: payment.amount_local != null ? Number(payment.amount_local) : null,
-    currency: payment.currency && payment.currency !== "USD" ? payment.currency : currencyForCountry(restaurant?.country),
+    amount_local: local.amount,
+    currency: local.currency,
     notes: `Payment reference: ${payment.customer_tx_id ?? payment.flw_tx_ref ?? "N/A"}`,
   };
 
@@ -76,7 +76,6 @@ export async function POST(_req: NextRequest, { params }: { params: { id: string
           email: restaurant?.email ?? "",
           country: restaurant?.country ?? null,
         },
-        zmwRate,
         type: "receipt",
       }) as any
     );
@@ -88,7 +87,7 @@ export async function POST(_req: NextRequest, { params }: { params: { id: string
   // Email restaurant owner with receipt attached
   if (restaurant?.email) {
     const planLabel = payment.plan.charAt(0).toUpperCase() + payment.plan.slice(1);
-    const paidLabel = paidAmountLabel(payment as any);
+    const paidLabel = formatMoney(local.amount, local.currency);
 
     const attachments = receiptBuffer
       ? [{ filename: `${receiptInvoice.invoice_number}.pdf`, content: receiptBuffer }]

@@ -3,6 +3,8 @@ import { createClient } from "@supabase/supabase-js";
 import { renderToBuffer } from "@react-pdf/renderer";
 import { InvoicePDF } from "@/components/invoices/invoice-pdf";
 import { sendEmail } from "@/lib/email";
+import { resolveLocalAmount } from "@/lib/fx";
+import { currencyForCountry, formatMoney, airtelNumberForCountry } from "@/lib/money";
 
 export async function POST(_req: NextRequest, { params }: { params: { id: string } }) {
   const client = createClient(
@@ -20,10 +22,11 @@ export async function POST(_req: NextRequest, { params }: { params: { id: string
 
   const linked = (invoice as any).restaurants;
   const restaurant = linked ?? { name: invoice.client_name ?? "Client", email: invoice.client_email ?? "" };
-  const zmwRate = Number(process.env.NEXT_PUBLIC_ZMW_PER_USD ?? 27);
-  const zmw = invoice.amount_zmw ?? invoice.amount_usd * zmwRate;
+  const local = await resolveLocalAmount(invoice, currencyForCountry(linked?.country));
+  const pdfInvoice = { ...invoice, currency: local.currency, amount_local: local.amount };
+  const airtel = airtelNumberForCountry(linked?.country ?? (local.currency === "UGX" ? "UG" : "ZM"));
 
-  const pdfBuffer = await renderToBuffer(InvoicePDF({ invoice, restaurant, zmwRate }) as any);
+  const pdfBuffer = await renderToBuffer(InvoicePDF({ invoice: pdfInvoice, restaurant }) as any);
 
   await sendEmail(
     restaurant.email,
@@ -37,10 +40,10 @@ export async function POST(_req: NextRequest, { params }: { params: { id: string
         <tr><td style="padding:8px 0;color:#64748b;border-bottom:1px solid #f1f5f9;">Plan</td>
             <td style="padding:8px 0;font-weight:600;text-align:right;border-bottom:1px solid #f1f5f9;text-transform:capitalize;">${invoice.plan}</td></tr>
         <tr><td style="padding:8px 0;color:#64748b;">Amount due</td>
-            <td style="padding:8px 0;font-weight:600;text-align:right;">ZMW ${Number(zmw).toFixed(0)}</td></tr>
+            <td style="padding:8px 0;font-weight:600;text-align:right;">${formatMoney(local.amount, local.currency)}</td></tr>
       </table>
       <p style="margin-top:24px;font-size:13px;color:#64748b;">
-        To pay, send via Airtel Money to <strong>+260 978 350 824</strong> and reply with your transaction ID.
+        To pay, send via Airtel Money to <strong>${airtel}</strong> and reply with your transaction ID.
       </p>
       <p style="font-size:13px;color:#94a3b8;margin-top:16px;">— Elevate CRM Team</p>
     </div>`,

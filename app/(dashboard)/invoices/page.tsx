@@ -7,11 +7,12 @@ import { GenerateModal } from "@/components/invoices/generate-modal";
 import { InvoiceActions } from "@/components/invoices/invoice-actions";
 import { format } from "date-fns";
 import { formatCurrency } from "@/lib/utils";
+import { formatMoney } from "@/lib/money";
 
 async function getInvoices() {
   const { data } = await supabaseAdmin
     .from("elevate_invoices")
-    .select("*, restaurants(name, email)")
+    .select("*, restaurants(name, email, country)")
     .order("issued_at", { ascending: false });
   return data ?? [];
 }
@@ -19,7 +20,7 @@ async function getInvoices() {
 async function getRestaurantsForModal() {
   const { data } = await supabaseAdmin
     .from("restaurants")
-    .select("id, name, email")
+    .select("id, name, email, country")
     .order("name");
   return data ?? [];
 }
@@ -76,9 +77,9 @@ export default async function InvoicesPage() {
                     <td className="px-5 py-3 text-sm capitalize text-slate-600">{inv.plan}</td>
                     <td className="px-5 py-3">
                       <div className="text-sm font-semibold text-slate-800">
-                        {inv.amount_zmw ? `ZMW ${Number(inv.amount_zmw).toFixed(0)}` : formatCurrency(inv.amount_usd)}
+                        {inv.amount_local != null && inv.currency ? formatMoney(inv.amount_local, inv.currency) : inv.amount_zmw ? formatMoney(inv.amount_zmw, "ZMW") : formatCurrency(inv.amount_usd)}
                       </div>
-                      {inv.amount_zmw && (
+                      {(inv.amount_local != null || inv.amount_zmw) && (
                         <div className="text-xs text-slate-400">{formatCurrency(inv.amount_usd)}</div>
                       )}
                     </td>

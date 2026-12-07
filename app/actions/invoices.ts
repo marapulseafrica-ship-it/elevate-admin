@@ -40,6 +40,9 @@ export async function createInvoice(payload: {
   plan: string;
   amount_usd: number;
   amount_zmw?: number;
+  amount_local?: number;
+  currency?: string;
+  exchange_rate?: number;
   notes?: string;
   due_at?: string;
 }) {
@@ -58,7 +61,10 @@ export async function createInvoice(payload: {
       invoice_number,
       plan: payload.plan,
       amount_usd: payload.amount_usd,
-      amount_zmw: payload.amount_zmw ?? null,
+      amount_zmw: payload.amount_zmw ?? (payload.currency === "ZMW" ? payload.amount_local ?? null : null),
+      amount_local: payload.amount_local ?? null,
+      currency: payload.currency ?? null,
+      exchange_rate: payload.exchange_rate ?? null,
       notes: payload.notes ?? null,
       due_at: payload.due_at ?? null,
       status: "draft",
