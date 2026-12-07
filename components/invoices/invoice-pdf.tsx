@@ -1,4 +1,4 @@
-import { formatMoney, currencyForCountry, airtelNumberForCountry } from "@/lib/money";
+import { formatMoney, currencyForCountry, paymentInfoForCountry } from "@/lib/money";
 import { Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
 
 // Brand colours extracted from logo
@@ -162,7 +162,7 @@ export function InvoicePDF({ invoice, restaurant, zmwRate, type = "invoice" }: I
     invoice.amount_local ??
     (localCurrency === "ZMW" ? (invoice.amount_zmw ?? (zmwRate ? invoice.amount_usd * zmwRate : null)) : null);
   const localLabel = localAmount != null ? formatMoney(localAmount, localCurrency) : null;
-  const airtelNumber = airtelNumberForCountry(restaurant.country);
+  const pay = paymentInfoForCountry(localCurrency === "UGX" ? "UG" : restaurant.country);
   const usd = Number(invoice.amount_usd);
   const docNumber = isReceipt ? invoice.invoice_number.replace("INV-", "REC-") : invoice.invoice_number;
   const issuedDate = fmt(invoice.issued_at);
@@ -299,7 +299,7 @@ export function InvoicePDF({ invoice, restaurant, zmwRate, type = "invoice" }: I
             <View style={s.payBox}>
               <Text style={s.payTitle}>Payment Instructions</Text>
               <Text style={s.payText}>
-                Send payment via Airtel Money to:  {airtelNumber || "contact support@elevateaisolutionsagency.com"}{"\n"}
+                Send payment via {pay.provider} to:  {pay.number}{"\n"}
                 Reference: your invoice number {docNumber}{"\n"}
                 After payment, forward your transaction ID to: support@elevateaisolutionsagency.com
               </Text>
@@ -311,7 +311,7 @@ export function InvoicePDF({ invoice, restaurant, zmwRate, type = "invoice" }: I
             <View style={s.payBox}>
               <Text style={s.payTitle}>Payment Details</Text>
               <Text style={s.payText}>
-                Method: Airtel Money{"\n"}
+                Method: {pay.provider}{"\n"}
                 Amount paid: {localLabel ? `${localLabel} (USD $${usd.toFixed(2)})` : `USD $${usd.toFixed(2)}`}{"\n"}
                 {invoice.notes ? `Reference: ${invoice.notes}` : ""}
               </Text>

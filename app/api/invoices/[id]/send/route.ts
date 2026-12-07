@@ -4,7 +4,7 @@ import { renderToBuffer } from "@react-pdf/renderer";
 import { InvoicePDF } from "@/components/invoices/invoice-pdf";
 import { sendEmail } from "@/lib/email";
 import { resolveLocalAmount } from "@/lib/fx";
-import { currencyForCountry, formatMoney, airtelNumberForCountry } from "@/lib/money";
+import { currencyForCountry, formatMoney, paymentInfoForCountry } from "@/lib/money";
 
 export async function POST(_req: NextRequest, { params }: { params: { id: string } }) {
   const client = createClient(
@@ -24,7 +24,7 @@ export async function POST(_req: NextRequest, { params }: { params: { id: string
   const restaurant = linked ?? { name: invoice.client_name ?? "Client", email: invoice.client_email ?? "" };
   const local = await resolveLocalAmount(invoice, currencyForCountry(linked?.country));
   const pdfInvoice = { ...invoice, currency: local.currency, amount_local: local.amount };
-  const airtel = airtelNumberForCountry(linked?.country ?? (local.currency === "UGX" ? "UG" : "ZM"));
+  const pay = paymentInfoForCountry(linked?.country ?? (local.currency === "UGX" ? "UG" : "ZM"));
 
   const pdfBuffer = await renderToBuffer(InvoicePDF({ invoice: pdfInvoice, restaurant }) as any);
 
@@ -43,7 +43,7 @@ export async function POST(_req: NextRequest, { params }: { params: { id: string
             <td style="padding:8px 0;font-weight:600;text-align:right;">${formatMoney(local.amount, local.currency)}</td></tr>
       </table>
       <p style="margin-top:24px;font-size:13px;color:#64748b;">
-        To pay, send via Airtel Money to <strong>${airtel}</strong> and reply with your transaction ID.
+        To pay, send via ${pay.provider} to <strong>${pay.number}</strong> and reply with your transaction ID.
       </p>
       <p style="font-size:13px;color:#94a3b8;margin-top:16px;">— Elevate CRM Team</p>
     </div>`,
