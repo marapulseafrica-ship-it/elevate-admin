@@ -103,7 +103,7 @@ export function Sidebar() {
   async function handleSignOut() {
     const supabase = createSupabaseBrowser();
     await supabase.auth.signOut();
-    router.push("/login");
+    window.location.assign("/login");
   }
 
   const nav = [

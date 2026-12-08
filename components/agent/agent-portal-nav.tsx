@@ -28,7 +28,7 @@ export function AgentPortalNav({ agentName }: { agentName: string }) {
   const handleSignOut = async () => {
     const supabase = createSupabaseBrowser();
     await supabase.auth.signOut();
-    router.push("/login");
+    window.location.assign("/login");
   };
 
   const isActive = (href: string) => href === "/agent" ? pathname === "/agent" : pathname.startsWith(href);

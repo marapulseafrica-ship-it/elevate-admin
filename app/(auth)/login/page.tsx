@@ -1,12 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { createSupabaseBrowser } from "@/lib/supabase-browser";
 import { ShieldCheck, Loader2 } from "lucide-react";
 
 export default function LoginPage() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -14,8 +12,11 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("error") === "not_admin") {
-      setError("This account doesn't have admin access.");
-      createSupabaseBrowser().auth.signOut();
+      setError("That account doesn't have admin access. Sign in with an admin or agent account.");
+      // Sign the old account out, then clean the address so it never signs anyone out again
+      createSupabaseBrowser().auth.signOut().finally(() => {
+        window.history.replaceState(null, "", "/login");
+      });
     }
   }, []);
 
@@ -27,11 +28,11 @@ export default function LoginPage() {
       const supabase = createSupabaseBrowser();
       const { error: authError } = await supabase.auth.signInWithPassword({ email, password });
       if (authError) {
-        setError(authError.message);
+        setError(authError.message === "Invalid login credentials" ? "Wrong email or password. Please try again." : authError.message);
         return;
       }
-      router.push("/");
-      router.refresh();
+      // Full page load (not a client-side switch) so no cached "go to login" redirect is reused
+      window.location.assign("/");
     } catch (err: any) {
       setError(err?.message ?? "Login failed. Check Supabase env vars are set in Vercel.");
     } finally {
