@@ -34,6 +34,13 @@ export default async function OverviewPage() {
     .lte("subscription_expires_at", new Date(Date.now() + 14 * 86400000).toISOString())
     .order("subscription_expires_at", { ascending: true });
 
+  const { data: demos } = await supabaseAdmin
+    .from("agent_appointments")
+    .select("id, scheduled_at, booking_notes, agent_leads(restaurant_name, contact_person), sales_agents(full_name)")
+    .eq("kind", "demo").eq("status", "scheduled")
+    .order("scheduled_at").limit(5);
+  const kampala = (iso: string) => new Date(iso).toLocaleString("en-GB", { timeZone: "Africa/Kampala", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
   const statCards = [
     { label: "Active Restaurants", value: stats.active, icon: Building2, color: "text-purple-600", bg: "bg-purple-50" },
     { label: "MRR", value: formatCurrency(revenue.mrr), icon: DollarSign, color: "text-emerald-600", bg: "bg-emerald-50" },
@@ -42,7 +49,7 @@ export default async function OverviewPage() {
   ];
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-4 sm:p-6 space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-slate-800">Overview</h1>
         <p className="text-sm text-slate-500 mt-0.5">Your Elevate CRM business at a glance</p>
@@ -65,6 +72,37 @@ export default async function OverviewPage() {
           );
         })}
       </div>
+
+      {/* Upcoming demos */}
+      <Card className="p-0 overflow-hidden">
+        <div className="px-5 py-4 border-b flex items-center justify-between">
+          <div>
+            <h2 className="text-base font-semibold">Upcoming demos</h2>
+            <p className="text-xs text-slate-400 mt-0.5">Booked by your agents — you run these</p>
+          </div>
+          <Link href="/demos" className="text-sm font-medium text-purple-700">All demos →</Link>
+        </div>
+        {(demos ?? []).length === 0 ? (
+          <p className="px-5 py-6 text-sm text-slate-400">No demos booked.</p>
+        ) : (
+          <div className="divide-y">
+            {(demos ?? []).map((d: any) => {
+              const past = new Date(d.scheduled_at).getTime() < Date.now();
+              return (
+                <Link key={d.id} href="/demos" className="px-5 py-3 flex flex-wrap justify-between gap-2 hover:bg-slate-50">
+                  <div>
+                    <div className="text-sm font-medium text-slate-800">{d.agent_leads?.restaurant_name}</div>
+                    <div className="text-xs text-slate-400">{d.agent_leads?.contact_person ?? ""} · by {d.sales_agents?.full_name}</div>
+                  </div>
+                  <div className={`text-sm font-semibold ${past ? "text-amber-600" : "text-indigo-700"}`}>
+                    {kampala(d.scheduled_at)}{past ? " · record result" : ""}
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        )}
+      </Card>
 
       {/* Charts row */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

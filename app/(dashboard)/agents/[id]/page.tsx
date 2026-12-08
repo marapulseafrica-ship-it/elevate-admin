@@ -7,16 +7,19 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { Card } from "@/components/ui/card";
 import { agentMoney, zmwToAgentRate } from "@/lib/agent-money";
 import { CallReview, ApproveAllButton, AgentCountrySelect } from "@/components/agents/agent-detail-actions";
+import { CancelBookingButton } from "@/components/agents/demo-actions";
 import { ArrowLeft, Phone, MessageCircle, MapPin } from "lucide-react";
 
 const STAGES = [
   { key: "pending", label: "Prospects" }, { key: "contacted", label: "Contacted" },
-  { key: "interested", label: "Interested" }, { key: "follow_up", label: "Follow up" },
+  { key: "interested", label: "Interested" }, { key: "follow_up", label: "Follow up" }, { key: "demo", label: "Demo" },
   { key: "free_trial", label: "Trial" }, { key: "activated", label: "Activated" }, { key: "lost", label: "Lost" },
 ];
 const OUTCOME: Record<string, string> = {
   no_answer: "No answer", voicemail: "Voicemail", spoke_to_dm: "Spoke to decision maker", interested: "Interested",
   not_interested: "Not interested", callback: "Callback", demo_scheduled: "Demo booked", free_trial: "Free trial", other: "Other",
+  signing_up: "Signing up", follow_up: "Needs follow-up", rescheduled: "Rescheduled", cancelled: "Cancelled",
+  meeting_scheduled: "Meeting booked", no_show: "Didn't show up",
 };
 
 export default async function AgentDetailPage({ params }: { params: { id: string } }) {
@@ -24,6 +27,8 @@ export default async function AgentDetailPage({ params }: { params: { id: string
   if (!agent) notFound();
 
   const since = subDays(new Date(), 60).toISOString();
+  const { data: appts } = await supabaseAdmin.from("agent_appointments").select("*, agent_leads(restaurant_name)")
+    .eq("agent_id", params.id).order("scheduled_at", { ascending: false }).limit(30);
   const [summaryRes, leadsRes, callsRes, convRes, payoutsRes, rate] = await Promise.all([
     supabaseAdmin.rpc("get_agent_month_summary", { p_agent_id: agent.id }),
     supabaseAdmin.from("agent_leads").select("*").eq("agent_id", agent.id).order("updated_at", { ascending: false }),
@@ -39,7 +44,7 @@ export default async function AgentDetailPage({ params }: { params: { id: string
   const calls = callsRes.data ?? [];
   const conversions = convRes.data ?? [];
   const payouts = payoutsRes.data ?? [];
-  const pending = calls.filter((c: any) => c.verify_status === "pending" && !["no_answer", "voicemail"].includes(c.outcome));
+  const pending = calls.filter((c: any) => c.verify_status === "pending" && !["no_answer", "voicemail", "no_show"].includes(c.outcome));
   const lastActive = [calls[0]?.call_date, leads[0]?.updated_at].filter(Boolean).sort().pop();
   const money = (v: any) => agentMoney(v, agent.country, rate);
   const today = format(new Date(), "yyyy-MM-dd");
@@ -77,7 +82,7 @@ export default async function AgentDetailPage({ params }: { params: { id: string
       {/* This month */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <Stat label="Restaurants this month" value={`${s.leads_submitted ?? 0}/25`} />
-        <Stat label="Verified calls" value={`${s.qualified_calls ?? 0}/25`} sub={pending.length ? `${pending.length} to check` : "all checked"} warn={pending.length > 0} />
+        <Stat label="Verified calls" value={`${s.qualified_calls ?? 0}/25`} sub={pending.length ? `${pending.length} waiting for approval` : "all checked"} warn={pending.length > 0} />
         <Stat label="Trials / Activated" value={`${leads.filter((l: any) => l.status === "free_trial").length} / ${conversions.filter((c: any) => c.activated_at).length}`} />
         <Stat label="Earned this month" value={money(s.total_earnings_this_month)} />
         <Stat label="Overdue follow-ups" value={String(overdue.length)} warn={overdue.length > 0} />
@@ -86,7 +91,7 @@ export default async function AgentDetailPage({ params }: { params: { id: string
       {/* Pipeline snapshot */}
       <Card className="p-5 bg-white">
         <h2 className="font-semibold text-slate-800 mb-3">Pipeline</h2>
-        <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
+        <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
           {STAGES.map((st) => (
             <div key={st.key} className="bg-slate-50 rounded-lg p-2 text-center">
               <div className="text-xl font-bold text-slate-800">{leads.filter((l: any) => l.status === st.key).length}</div>
@@ -96,12 +101,39 @@ export default async function AgentDetailPage({ params }: { params: { id: string
         </div>
       </Card>
 
+      {/* Meetings & demos */}
+      <Card className="p-0 bg-white overflow-hidden">
+        <div className="px-5 py-4 border-b flex items-center justify-between">
+          <h2 className="font-semibold text-slate-800">Meetings &amp; demos</h2>
+          <Link href="/demos" className="text-sm text-purple-700 font-medium">Demos →</Link>
+        </div>
+        {(appts ?? []).length === 0 ? <p className="px-5 py-6 text-sm text-slate-400">None booked yet.</p> : (
+          <div className="divide-y">
+            {(appts ?? []).map((a: any) => (
+              <div key={a.id} className="px-5 py-3 text-sm flex flex-wrap justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="font-medium text-slate-800">{a.kind === "demo" ? "🎥" : "📅"} {a.agent_leads?.restaurant_name}</span>
+                  <span className="text-slate-400"> · {new Date(a.scheduled_at).toLocaleString("en-GB", { timeZone: "Africa/Kampala", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
+                  {(a.outcome_notes || a.booking_notes) && <div className="text-xs text-slate-500 mt-0.5">{a.outcome_notes ?? a.booking_notes}</div>}
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className={`text-xs font-semibold ${a.status === "scheduled" ? "text-amber-600" : "text-slate-600"}`}>
+                    {a.status === "scheduled" ? (new Date(a.scheduled_at).getTime() < Date.now() ? "Overdue — no result yet" : "Booked") : (OUTCOME[a.outcome] ?? a.outcome ?? a.status)}
+                  </span>
+                  {a.status === "scheduled" && <CancelBookingButton appointmentId={a.id} />}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
       {/* Calls with evidence */}
       <Card className="p-0 bg-white overflow-hidden" id="calls">
         <div className="px-5 py-4 border-b flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="font-semibold text-slate-800">Calls & visits (last 60 days)</h2>
-            <p className="text-xs text-slate-400">✓ Auto = proof from the portal (call button / GPS). Pending = logged by hand — check before it pays.</p>
+            <p className="text-xs text-slate-400">Match the ref # with the screenshot the agent sent on WhatsApp, then Approve. Only approved calls are paid.</p>
           </div>
           {pending.length > 0 && <ApproveAllButton agentId={agent.id} count={pending.length} />}
         </div>
@@ -116,6 +148,7 @@ export default async function AgentDetailPage({ params }: { params: { id: string
                     {c.call_type === "phone" ? <Phone className="w-3.5 h-3.5 text-blue-500" /> : c.call_type === "whatsapp" ? <MessageCircle className="w-3.5 h-3.5 text-emerald-500" /> : <MapPin className="w-3.5 h-3.5 text-orange-500" />}
                     <span className="font-medium text-slate-800 truncate">{c.agent_leads?.restaurant_name ?? "—"}</span>
                     <span className="text-slate-400">· {OUTCOME[c.outcome] ?? c.outcome}</span>
+                    <span className="font-mono text-xs bg-slate-100 rounded px-1.5 py-0.5 text-slate-700">#{String(c.id).slice(0, 6).toUpperCase()}</span>
                   </div>
                   <div className="text-xs text-slate-500 mt-0.5">
                     {format(new Date(c.call_date), "d MMM, HH:mm")}
@@ -128,7 +161,7 @@ export default async function AgentDetailPage({ params }: { params: { id: string
                     <a href={`tel:${c.agent_leads.phone}`} className="text-[11px] text-purple-600">Spot-check: call {c.agent_leads.phone}</a>
                   )}
                 </div>
-                <CallReview callId={c.id} status={c.verify_status} counts={!["no_answer", "voicemail"].includes(c.outcome)} reason={c.reject_reason} />
+                <CallReview callId={c.id} status={c.verify_status} counts={!["no_answer", "voicemail", "no_show"].includes(c.outcome)} reason={c.reject_reason} />
               </div>
             ))}
           </div>

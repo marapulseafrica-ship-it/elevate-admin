@@ -7,6 +7,8 @@ import { AgentLeadsTable } from "@/components/agents/agent-leads-table";
 import { AgentConversionsTable } from "@/components/agents/agent-conversions-table";
 import { AgentPayoutsTable } from "@/components/agents/agent-payouts-table";
 import { Users, Phone, Award, DollarSign } from "lucide-react";
+import { ProofNumberForm } from "@/components/agents/demo-actions";
+import { getProofWhatsApp } from "@/lib/settings";
 
 export default async function AgentsPage() {
   const [stats, agents, overview, leads, conversions, payouts] = await Promise.all([
@@ -18,6 +20,7 @@ export default async function AgentsPage() {
     getAllAgentPayouts(),
   ]);
 
+  const proofNumber = await getProofWhatsApp();
   const signupUrl = `${process.env.NEXT_PUBLIC_ADMIN_URL ?? "https://elevate-admin-1uvf.vercel.app"}/agent-signup`;
 
   return (
@@ -39,6 +42,18 @@ export default async function AgentsPage() {
           </div>
         </div>
       </div>
+
+      {/* Where agents send call proof */}
+      <Card className={`p-4 ${proofNumber ? "bg-white" : "bg-amber-50 border-amber-300"}`}>
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <div className="text-sm font-semibold text-slate-800">Your WhatsApp for call proof</div>
+            <p className="text-xs text-slate-500">Agents send a screenshot of each call here (with its ref #). Approve it on the agent&apos;s page — only approved calls are paid.</p>
+            {!proofNumber && <p className="text-xs text-amber-700 font-semibold mt-1">Not set yet — agents can&apos;t send proof until you add it.</p>}
+          </div>
+          <ProofNumberForm initial={proofNumber} />
+        </div>
+      </Card>
 
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">

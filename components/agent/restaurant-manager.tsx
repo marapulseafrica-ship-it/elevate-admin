@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowser } from "@/lib/supabase-browser";
 import { Plus, Phone, MessageCircle, ChevronDown, ChevronUp, AlertCircle, CheckCircle2, Trash2 } from "lucide-react";
-import { LeadSheet, startContact, useReturnFromCall, VerifyBadge } from "@/components/agent/lead-sheet";
+import { LeadSheet, startContact, useReturnFromCall, VerifyBadge, openAppointment, whenLabel, friendlyAgentError, STAGES } from "@/components/agent/lead-sheet";
 import { format } from "date-fns";
 
 const STATUS_OPTIONS = [
@@ -39,15 +39,16 @@ const OUTCOME_OPTIONS = [
 const NON_QUALIFYING_OUTCOMES = ["no_answer", "voicemail"];
 
 function statusStyle(value: string) {
-  return STATUS_OPTIONS.find(s => s.value === value)?.color ?? "bg-slate-100 text-slate-500";
+  return STAGES.find(s => s.key === value)?.color ?? STATUS_OPTIONS.find(s => s.value === value)?.color ?? "bg-slate-100 text-slate-500";
 }
 function statusLabel(value: string) {
   return STATUS_OPTIONS.find(s => s.value === value)?.label ?? value;
 }
 
 export function RestaurantManager({
-  agentId, leads, allClaimed, thisMonth,
+  agentId, leads, allClaimed, thisMonth, proofNumber,
 }: {
+  proofNumber?: string | null;
   agentId: string;
   leads: any[];
   allClaimed: any[];
@@ -118,7 +119,8 @@ export function RestaurantManager({
   }
 
   async function handleStatusChange(leadId: string, newStatus: string) {
-    await supabase.from("agent_leads").update({ status: newStatus }).eq("id", leadId);
+    const { error } = await supabase.from("agent_leads").update({ status: newStatus }).eq("id", leadId);
+    if (error) alert(friendlyAgentError(error.message));
     startTransition(() => router.refresh());
   }
 
@@ -260,23 +262,25 @@ export function RestaurantManager({
                       <span className="text-sm font-semibold text-slate-800">{lead.restaurant_name}</span>
                       <select
                         value={lead.status}
-                        disabled={lead.status === "activated"}
+                        disabled={lead.status === "activated" || !!openAppointment(lead)}
                         onChange={e => handleStatusChange(lead.id, e.target.value)}
                         className={`text-xs px-2 py-0.5 rounded-full font-medium border-0 cursor-pointer focus:outline-none focus:ring-1 focus:ring-purple-400 ${statusStyle(lead.status)}`}
                       >
-                        {STATUS_OPTIONS.filter(s => s.value !== "activated" || lead.status === "activated").map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
+                        {STAGES.filter(s => !["activated", "demo"].includes(s.key) || lead.status === s.key).map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
                       </select>
                     </div>
                     <div className="text-xs text-slate-400 mt-0.5 flex flex-wrap gap-2">
                       {lead.location && <span>{lead.location}</span>}
                       {lead.contact_person && <span>· {lead.contact_person}{lead.contact_position ? ` (${lead.contact_position})` : ""}</span>}
                       {lead.phone && <span>· {lead.phone}</span>}
-                      {lead.next_followup_date && <span className="text-orange-500 font-medium">· Follow up: {format(new Date(lead.next_followup_date), "dd MMM")}</span>}
+                      {openAppointment(lead)
+                        ? <span className="text-indigo-600 font-semibold">· 🔒 {openAppointment(lead).kind === "demo" ? "Demo" : "Meeting"} {whenLabel(openAppointment(lead).scheduled_at)}</span>
+                        : lead.next_followup_date && <span className="text-orange-500 font-medium">· Follow up: {format(new Date(lead.next_followup_date), "dd MMM")}</span>}
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <div className="text-xs text-emerald-600 font-semibold hidden sm:block">✓ {lead.qualified_calls ?? 0}</div>
-                    {lead.phone && (
+                    {lead.phone && !openAppointment(lead) && (
                       <>
                         <button onClick={() => startContact(lead, agentId, "phone")} title="Call"
                           className="p-2 rounded-lg bg-blue-50 text-blue-700 active:scale-95"><Phone className="w-3.5 h-3.5" /></button>
@@ -329,7 +333,7 @@ export function RestaurantManager({
       </div>
 
       {sheetId && leads.find((l: any) => l.id === sheetId) && (
-        <LeadSheet lead={leads.find((l: any) => l.id === sheetId)} agentId={agentId} returnedFrom={returned}
+        <LeadSheet lead={leads.find((l: any) => l.id === sheetId)} agentId={agentId} returnedFrom={returned} proofNumber={proofNumber}
           onClose={() => { setSheetId(null); setReturned(null); }} />
       )}
 

@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { agentMoney, zmwToAgentRate } from "@/lib/agent-money";
 import { ReferralCard } from "@/components/agent/referral-card";
+import { AppointmentsCard } from "@/components/agent/appointments-card";
 import { createSupabaseServer } from "@/lib/supabase-server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { format, addDays } from "date-fns";
@@ -28,6 +29,13 @@ export default async function AgentDashboardPage() {
   const thisMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().slice(0, 10);
 
   const agentRate = await zmwToAgentRate(agent.country);
+  const [{ data: upcomingAppts }, { data: demoResults }] = await Promise.all([
+    supabaseAdmin.from("agent_appointments").select("*, agent_leads(restaurant_name)")
+      .eq("agent_id", agent.id).eq("status", "scheduled").order("scheduled_at"),
+    supabaseAdmin.from("agent_appointments").select("*, agent_leads(restaurant_name)")
+      .eq("agent_id", agent.id).eq("kind", "demo").neq("status", "scheduled")
+      .order("completed_at", { ascending: false }).limit(5),
+  ]);
   const money = (v: any) => agentMoney(v, agent.country, agentRate);
   const [summaryRes, conversionsRes, announcementsRes, followupsRes] = await Promise.all([
     supabaseAdmin.rpc("get_agent_month_summary", { p_agent_id: agent.id }),
@@ -86,10 +94,13 @@ export default async function AgentDashboardPage() {
 
       {agent.referral_code && <ReferralCard code={agent.referral_code} name={agent.full_name} />}
 
+      <AppointmentsCard upcoming={upcomingAppts ?? []} results={demoResults ?? []}
+        tz={agent.country === "UG" ? "Africa/Kampala" : "Africa/Lusaka"} />
+
       {Number(summary.pending_calls ?? 0) > 0 && (
         <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-xl px-4 py-3">
-          {summary.pending_calls} call{summary.pending_calls > 1 ? "s were" : " was"} logged by hand and {summary.pending_calls > 1 ? "are" : "is"} waiting for ElevateAI to check.
-          Use the <b>Call</b>, <b>WhatsApp</b> or <b>I&apos;m visiting</b> buttons so calls are verified straight away.
+          {summary.pending_calls} call{summary.pending_calls > 1 ? "s are" : " is"} waiting for approval. Send a screenshot of each call from your call log
+          to ElevateAI on WhatsApp (open the restaurant → <b>Send proof on WhatsApp</b>). Only approved calls are paid.
         </div>
       )}
 

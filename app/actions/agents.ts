@@ -121,3 +121,58 @@ export async function markPayoutPaid(payoutId: string, method: string, reference
   revalidatePath("/agents/payouts");
   revalidatePath(`/agents/${p.agent_id}`);
 }
+
+// ── Demos (done by ElevateAI) ─────────────────────────────────
+const DEMO_STAGE: Record<string, string> = {
+  signing_up: "interested", free_trial: "free_trial", follow_up: "follow_up", not_interested: "lost", no_show: "follow_up",
+};
+
+export async function recordDemoOutcome(appointmentId: string, result: string, notes: string, newTime?: string | null) {
+  const email = await requireAdmin();
+  const { data: ap } = await supabaseAdmin.from("agent_appointments").select("*").eq("id", appointmentId).single();
+  if (!ap || ap.kind !== "demo" || ap.status !== "scheduled") throw new Error("This demo is already closed");
+  if (result === "rescheduled" && !newTime) throw new Error("Pick the new date and time");
+
+  const { error } = await supabaseAdmin.from("agent_appointments").update({
+    status: result === "rescheduled" ? "rescheduled" : result === "no_show" ? "no_show" : "done",
+    outcome: result,
+    outcome_notes: notes.trim() || null,
+    completed_at: new Date().toISOString(),
+    completed_by: email,
+  }).eq("id", appointmentId);
+  if (error) throw new Error(error.message);
+
+  if (result === "rescheduled") {
+    await supabaseAdmin.from("agent_appointments").insert({
+      lead_id: ap.lead_id, agent_id: ap.agent_id, kind: "demo", scheduled_at: new Date(newTime!).toISOString(),
+      booking_notes: ap.booking_notes,
+    });
+  } else {
+    await supabaseAdmin.from("agent_leads").update({ status: DEMO_STAGE[result] ?? "follow_up" }).eq("id", ap.lead_id).neq("status", "activated");
+  }
+  revalidatePath("/demos");
+  revalidatePath("/");
+  revalidatePath(`/agents/${ap.agent_id}`);
+}
+
+// Admin can cancel a booking that won't happen (unlocks the restaurant for the agent)
+export async function cancelAppointment(appointmentId: string, reason: string) {
+  const email = await requireAdmin();
+  const { data, error } = await supabaseAdmin.from("agent_appointments").update({
+    status: "cancelled", outcome: "cancelled", outcome_notes: reason.trim() || "Cancelled by ElevateAI",
+    completed_at: new Date().toISOString(), completed_by: email,
+  }).eq("id", appointmentId).eq("status", "scheduled").select("agent_id, lead_id, kind").single();
+  if (error) throw new Error(error.message);
+  if (data.kind === "demo") await supabaseAdmin.from("agent_leads").update({ status: "follow_up" }).eq("id", data.lead_id).eq("status", "demo");
+  revalidatePath("/demos");
+  revalidatePath(`/agents/${data.agent_id}`);
+}
+
+export async function setProofWhatsApp(number: string) {
+  await requireAdmin();
+  const digits = number.replace(/[^\d+]/g, "");
+  if (digits.replace(/\D/g, "").length < 9) throw new Error("Enter a full WhatsApp number with country code");
+  const { error } = await supabaseAdmin.from("elevate_settings").upsert({ key: "proof_whatsapp", value: digits, updated_at: new Date().toISOString() });
+  if (error) throw new Error(error.message);
+  revalidatePath("/agents");
+}

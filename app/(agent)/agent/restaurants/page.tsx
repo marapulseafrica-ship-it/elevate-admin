@@ -4,6 +4,7 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { format } from "date-fns";
 import { RestaurantManager } from "@/components/agent/restaurant-manager";
 import { agentMoney, zmwToAgentRate } from "@/lib/agent-money";
+import { getProofWhatsApp } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -18,10 +19,10 @@ export default async function AgentRestaurantsPage() {
   const thisMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().slice(0, 10);
   const nextMonthDate = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1).toISOString().slice(0, 10);
 
-  const [leadsRes, allClaimedRes, summaryRes, rate] = await Promise.all([
+  const [leadsRes, allClaimedRes, summaryRes, rate, proofNumber] = await Promise.all([
     supabaseAdmin
       .from("agent_leads")
-      .select("*, agent_calls(id, call_type, outcome, person_spoken_to, notes, call_date, next_followup_date, verify_status, evidence, reject_reason)")
+      .select("*, agent_calls(id, call_type, outcome, person_spoken_to, notes, call_date, next_followup_date, verify_status, evidence, reject_reason), agent_appointments(*)")
       .eq("agent_id", agent.id)
       .gte("month", thisMonth)
       .lt("month", nextMonthDate)
@@ -29,6 +30,7 @@ export default async function AgentRestaurantsPage() {
     supabaseAdmin.rpc("get_all_claimed_restaurants", { p_month: thisMonth }),
     supabaseAdmin.rpc("get_agent_month_summary", { p_agent_id: agent.id }),
     zmwToAgentRate(agent.country),
+    getProofWhatsApp(),
   ]);
   const summary = (summaryRes.data ?? {}) as any;
   const money = (v: number) => agentMoney(v, agent.country, rate);
@@ -60,7 +62,7 @@ export default async function AgentRestaurantsPage() {
         </div>
         <div>
           <div className="flex justify-between text-xs text-slate-500 mb-1.5">
-            <span className="font-medium">Verified calls{pendingCalls > 0 ? ` · ${pendingCalls} waiting for check` : ""}</span>
+            <span className="font-medium">Verified calls{pendingCalls > 0 ? ` · ${pendingCalls} waiting for approval` : ""}</span>
             <span>{totalCalls >= 25 ? `✓ ${money(250)} earned` : `${money(totalCalls * 10)} · need ${25 - totalCalls} more for ${money(250)}`}</span>
           </div>
           <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden">
@@ -74,6 +76,7 @@ export default async function AgentRestaurantsPage() {
         leads={leads}
         allClaimed={allClaimed.filter((r: any) => r.agent_id !== agent.id)}
         thisMonth={thisMonth}
+        proofNumber={proofNumber}
       />
     </div>
   );

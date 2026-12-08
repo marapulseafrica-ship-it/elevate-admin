@@ -1,2 +1,6 @@
 import { redirect } from "next/navigation";
-export default function OldLeadsRedirect() { redirect("/agent/restaurants"); }
+
+// Old leads screen — everything now lives in My Restaurants / Pipeline
+export default function OldLeadsPage() {
+  redirect("/agent/pipeline");
+}

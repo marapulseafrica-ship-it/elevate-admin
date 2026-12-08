@@ -4,9 +4,9 @@ import { useState, useTransition } from "react";
 import { setCallVerification, approveAllPendingCalls, setAgentCountry } from "@/app/actions/agents";
 
 const BADGE: Record<string, { label: string; cls: string }> = {
-  auto: { label: "✓ Auto-verified", cls: "bg-emerald-50 text-emerald-700" },
-  verified: { label: "✓ Verified by you", cls: "bg-emerald-100 text-emerald-800" },
-  pending: { label: "Needs check", cls: "bg-amber-100 text-amber-800" },
+  auto: { label: "✓ Approved", cls: "bg-emerald-50 text-emerald-700" },
+  verified: { label: "✓ Approved", cls: "bg-emerald-100 text-emerald-800" },
+  pending: { label: "Waiting for proof", cls: "bg-amber-100 text-amber-800" },
   rejected: { label: "✕ Rejected", cls: "bg-red-100 text-red-700" },
 };
 
@@ -19,7 +19,7 @@ export function CallReview({ callId, status, counts, reason }: { callId: string;
       <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${b.cls}`} title={reason ?? ""}>{b.label}</span>
       {status !== "verified" && status !== "auto" && (
         <button disabled={pending} onClick={() => start(() => setCallVerification(callId, "verified"))}
-          className="text-xs font-semibold px-2 py-1 rounded-md bg-emerald-600 text-white disabled:opacity-50">Verify</button>
+          className="text-xs font-semibold px-2 py-1 rounded-md bg-emerald-600 text-white disabled:opacity-50">Approve</button>
       )}
       {status !== "rejected" && (
         <button disabled={pending}
@@ -38,9 +38,9 @@ export function ApproveAllButton({ agentId, count }: { agentId: string; count: n
   const [pending, start] = useTransition();
   return (
     <button disabled={pending}
-      onClick={() => { if (confirm(`Mark all ${count} hand-logged calls as verified?`)) start(() => approveAllPendingCalls(agentId)); }}
+      onClick={() => { if (confirm(`Approve all ${count} waiting calls? Only do this if you received proof for each.`)) start(() => approveAllPendingCalls(agentId)); }}
       className="text-xs font-semibold px-3 py-1.5 rounded-md bg-emerald-600 text-white disabled:opacity-50">
-      {pending ? "Saving…" : `Verify all ${count}`}
+      {pending ? "Saving…" : `Approve all ${count}`}
     </button>
   );
 }
