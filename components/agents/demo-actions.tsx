@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { recordDemoOutcome, cancelAppointment, setProofWhatsApp } from "@/app/actions/agents";
+import { DemoSlotPicker } from "@/components/demo-slot-picker";
 
 const RESULTS = [
   { value: "signing_up", label: "Signing up" },
@@ -30,7 +31,7 @@ export function DemoOutcomeForm({ appointmentId }: { appointmentId: string }) {
         ))}
       </div>
       {result === "rescheduled" && (
-        <input type="datetime-local" value={newTime} onChange={(e) => setNewTime(e.target.value)} className="border rounded-md px-2 py-1.5 text-sm" />
+        <DemoSlotPicker value={newTime} onChange={setNewTime} />
       )}
       <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2}
         placeholder="What happened? Next steps for the agent… (the agent sees this)"

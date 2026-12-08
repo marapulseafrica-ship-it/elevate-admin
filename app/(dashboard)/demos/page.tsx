@@ -36,7 +36,7 @@ export default async function DemosPage() {
     <div className="p-4 sm:p-6 space-y-6 max-w-5xl">
       <div>
         <h1 className="text-2xl font-bold text-slate-800">Demos</h1>
-        <p className="text-sm text-slate-500 mt-0.5">Demos your agents booked for you. Record the result after each one — the agent sees it straight away. Times shown in Kampala time.</p>
+        <p className="text-sm text-slate-500 mt-0.5">Demos your agents booked for you. Record the result after each one — the agent sees it straight away. Agents can only book times that are free on your <a href="/calendar" className="text-purple-700 underline">calendar</a>.</p>
       </div>
 
       <div className="space-y-3">

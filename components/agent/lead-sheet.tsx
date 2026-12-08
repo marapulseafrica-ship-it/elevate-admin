@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowser } from "@/lib/supabase-browser";
+import { DemoSlotPicker } from "@/components/demo-slot-picker";
 import { format, addDays, formatDistanceToNow } from "date-fns";
 import { Phone, MessageCircle, X, Loader2, CheckCircle2, Clock, XCircle, Lock, Video, CalendarClock } from "lucide-react";
 
@@ -51,6 +52,7 @@ const ERRORS: Record<string, string> = {
   DATE_REQUIRED: "Pick the date and time it's booked for.",
   LEAD_LOCKED: "This restaurant has a meeting or demo booked — record what happened first.",
   TOO_EARLY: "You can record what happened from 30 minutes before the meeting.",
+  SLOT_TAKEN: "That demo time was just taken or isn't free any more — pick another time.",
   STAGE_IS_AUTOMATIC: "Demo and Activated stages are set automatically.",
 };
 export function friendlyAgentError(msg?: string) {
@@ -305,7 +307,9 @@ export function LeadSheet({
               </div>
               {(needsDate || (outcome === "no_show" && appt)) && (
                 <>
-                  <DateTimeField value={nextAt} onChange={setNextAt} />
+                  {outcome === "demo_scheduled"
+                    ? <DemoSlotPicker value={nextAt} onChange={setNextAt} />
+                    : <DateTimeField value={nextAt} onChange={setNextAt} />}
                   {outcome === "no_show" && <p className="text-[11px] text-slate-500">Optional: pick a new time to rebook the meeting.</p>}
                   {outcome === "demo_scheduled" && <p className="text-[11px] text-indigo-700">ElevateAI will do the demo. The restaurant stays locked until the result is recorded.</p>}
                   {outcome === "meeting_scheduled" && <p className="text-[11px] text-orange-700">The restaurant is locked until the meeting, then you record what happened.</p>}
