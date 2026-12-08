@@ -2,6 +2,7 @@
 
 import { useTransition } from "react";
 import { format } from "date-fns";
+import Link from "next/link";
 import { setAgentActive } from "@/app/actions/agents";
 
 function AgentStatus({ agentId, active, approved }: { agentId: string; active: boolean; approved: boolean }) {
@@ -61,11 +62,12 @@ export function AgentsTable({ overview, agents }: { overview: any[]; agents: any
             return (
               <tr key={row.agent_id} className="border-b last:border-0 hover:bg-slate-50">
                 <td className="px-6 py-4">
-                  <div className="text-sm font-medium text-slate-800">{row.full_name}</div>
+                  <Link href={`/agents/${row.agent_id}`} className="text-sm font-medium text-purple-700 hover:underline">{row.full_name} →</Link>
                   <div className="text-xs text-slate-400">{row.phone ?? agent?.email ?? "—"}</div>
                 </td>
                 <td className="px-6 py-4">
-                  <div className="text-sm font-semibold">{row.month_calls} calls</div>
+                  <div className="text-sm font-semibold">{row.month_calls} verified calls</div>
+                  {Number(row.pending_calls) > 0 && <div className="text-xs text-amber-600 font-medium">{row.pending_calls} to check</div>}
                   <div className="text-xs text-slate-400">{row.month_leads} restaurants</div>
                 </td>
                 <td className="px-6 py-4 text-sm font-medium text-amber-600">{row.total_conversions}</td>

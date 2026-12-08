@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { agentMoney, zmwToAgentRate } from "@/lib/agent-money";
 import { createSupabaseServer } from "@/lib/supabase-server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { format } from "date-fns";
@@ -10,9 +11,11 @@ export default async function AgentPerformancePage() {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const { data: agent } = await supabaseAdmin.from("sales_agents").select("id, full_name, created_at").eq("user_id", user.id).single();
+  const { data: agent } = await supabaseAdmin.from("sales_agents").select("id, full_name, created_at, country").eq("user_id", user.id).single();
   if (!agent) redirect("/login");
 
+  const agentRate = await zmwToAgentRate(agent.country);
+  const money = (v: any) => agentMoney(v, agent.country, agentRate);
   const [summaryRes, leadsRes, payoutsRes, leaderboardRes] = await Promise.all([
     supabaseAdmin.rpc("get_agent_earnings_summary", { p_agent_id: agent.id }),
     supabaseAdmin.from("agent_leads").select("id, status, qualified_calls, month").eq("agent_id", agent.id),
@@ -58,7 +61,7 @@ export default async function AgentPerformancePage() {
         </div>
         <div className="bg-white rounded-xl border p-4">
           <div className="text-xs text-slate-500 mb-1">Total Earned</div>
-          <div className="text-2xl font-bold text-amber-600">K{Number(summary.grand_total ?? 0).toFixed(0)}</div>
+          <div className="text-2xl font-bold text-amber-600">{money(summary.grand_total ?? 0)}</div>
           <div className="text-xs text-slate-400 mt-0.5">lifetime</div>
         </div>
       </div>
@@ -86,8 +89,8 @@ export default async function AgentPerformancePage() {
                     <td className="px-5 py-3 text-sm text-right">
                       <span className={`font-semibold ${p.qualified_calls >= 25 ? "text-emerald-600" : "text-slate-700"}`}>{p.qualified_calls ?? 0}/25</span>
                     </td>
-                    <td className="px-5 py-3 text-sm text-right text-purple-600">K{Number(p.activity_fee ?? 0).toFixed(0)}</td>
-                    <td className="px-5 py-3 text-sm font-bold text-right">K{Number(p.total ?? 0).toFixed(0)}</td>
+                    <td className="px-5 py-3 text-sm text-right text-purple-600">{money(p.activity_fee ?? 0)}</td>
+                    <td className="px-5 py-3 text-sm font-bold text-right">{money(p.total ?? 0)}</td>
                   </tr>
                 ))}
               </tbody>

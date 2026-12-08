@@ -2,6 +2,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { generateInvoiceNumber } from "@/lib/invoice-number";
+import { recordAgentEarningsForInvoice } from "@/lib/agent-earnings";
 
 function db() {
   return createClient(
@@ -19,6 +20,7 @@ export async function markInvoicePaid(invoiceId: string) {
 
   if (error) throw new Error(error.message);
   if (!data || data.length === 0) throw new Error(`No invoice found with id ${invoiceId}`);
+  await recordAgentEarningsForInvoice(invoiceId);
   revalidatePath("/invoices");
 }
 

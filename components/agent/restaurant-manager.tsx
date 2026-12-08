@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useCallback, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowser } from "@/lib/supabase-browser";
-import { Plus, Phone, ChevronDown, ChevronUp, AlertCircle, CheckCircle2, Trash2 } from "lucide-react";
+import { Plus, Phone, MessageCircle, ChevronDown, ChevronUp, AlertCircle, CheckCircle2, Trash2 } from "lucide-react";
+import { LeadSheet, startContact, useReturnFromCall, VerifyBadge } from "@/components/agent/lead-sheet";
 import { format } from "date-fns";
 
 const STATUS_OPTIONS = [
@@ -61,6 +62,13 @@ export function RestaurantManager({
   const [addLoading, setAddLoading] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
   const [dupWarning, setDupWarning] = useState<string | null>(null);
+  const [sheetId, setSheetId] = useState<string | null>(null);
+  const [returned, setReturned] = useState<"phone" | "whatsapp" | null>(null);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("add") === "1") setShowAdd(true);
+  }, []);
+  const onReturn = useCallback((leadId: string, ch: "phone" | "whatsapp") => { setReturned(ch); setSheetId(leadId); }, []);
+  useReturnFromCall(onReturn);
   const [form, setForm] = useState({ name: "", country: "Zambia", city: "", phone: "", contact: "", position: "", notes: "" });
 
   // Expanded lead (for calls)
@@ -252,10 +260,11 @@ export function RestaurantManager({
                       <span className="text-sm font-semibold text-slate-800">{lead.restaurant_name}</span>
                       <select
                         value={lead.status}
+                        disabled={lead.status === "activated"}
                         onChange={e => handleStatusChange(lead.id, e.target.value)}
                         className={`text-xs px-2 py-0.5 rounded-full font-medium border-0 cursor-pointer focus:outline-none focus:ring-1 focus:ring-purple-400 ${statusStyle(lead.status)}`}
                       >
-                        {STATUS_OPTIONS.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
+                        {STATUS_OPTIONS.filter(s => s.value !== "activated" || lead.status === "activated").map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
                       </select>
                     </div>
                     <div className="text-xs text-slate-400 mt-0.5 flex flex-wrap gap-2">
@@ -266,12 +275,20 @@ export function RestaurantManager({
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <div className="text-xs text-slate-500 font-semibold">{lead.qualified_calls ?? 0} calls</div>
+                    <div className="text-xs text-emerald-600 font-semibold hidden sm:block">✓ {lead.qualified_calls ?? 0}</div>
+                    {lead.phone && (
+                      <>
+                        <button onClick={() => startContact(lead, agentId, "phone")} title="Call"
+                          className="p-2 rounded-lg bg-blue-50 text-blue-700 active:scale-95"><Phone className="w-3.5 h-3.5" /></button>
+                        <button onClick={() => startContact(lead, agentId, "whatsapp")} title="WhatsApp"
+                          className="p-2 rounded-lg bg-emerald-50 text-emerald-700 active:scale-95"><MessageCircle className="w-3.5 h-3.5" /></button>
+                      </>
+                    )}
                     <button
-                      onClick={() => setCallLeadId(callLeadId === lead.id ? null : lead.id)}
-                      className="flex items-center gap-1 text-xs text-purple-600 hover:text-purple-800 font-medium bg-purple-50 hover:bg-purple-100 px-2.5 py-1.5 rounded-lg transition-colors"
+                      onClick={() => { setReturned(null); setSheetId(lead.id); }}
+                      className="text-xs text-purple-700 font-semibold bg-purple-50 hover:bg-purple-100 px-2.5 py-1.5 rounded-lg"
                     >
-                      <Phone className="w-3 h-3" /> Log Call
+                      Log / Open
                     </button>
                     <button
                       onClick={() => setExpandedLead(expandedLead === lead.id ? null : lead.id)}
@@ -281,49 +298,6 @@ export function RestaurantManager({
                     </button>
                   </div>
                 </div>
-
-                {/* Inline log call form */}
-                {callLeadId === lead.id && (
-                  <form onSubmit={handleLogCall} className="border-t bg-blue-50/50 px-5 py-4 space-y-3">
-                    <div className="text-xs font-semibold text-blue-800 mb-2">Log Qualified Call</div>
-                    <div className="grid sm:grid-cols-3 gap-3">
-                      <div>
-                        <label className="block text-xs font-medium text-slate-600 mb-1">Call Type</label>
-                        <select className="w-full border rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" value={callForm.callType} onChange={e => setCallForm(f => ({ ...f, callType: e.target.value }))}>
-                          {CALL_TYPE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                        </select>
-                      </div>
-                      <div>
-                        <label className="block text-xs font-medium text-slate-600 mb-1">Outcome</label>
-                        <select className="w-full border rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" value={callForm.outcome} onChange={e => setCallForm(f => ({ ...f, outcome: e.target.value }))}>
-                          {OUTCOME_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                        </select>
-                      </div>
-                      <div>
-                        <label className="block text-xs font-medium text-slate-600 mb-1">Person Spoken To</label>
-                        <input className="w-full border rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Name / title" value={callForm.personSpokenTo} onChange={e => setCallForm(f => ({ ...f, personSpokenTo: e.target.value }))} />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-medium text-slate-600 mb-1">Next Follow-up Date</label>
-                        <input type="date" className="w-full border rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" value={callForm.followupDate} onChange={e => setCallForm(f => ({ ...f, followupDate: e.target.value }))} />
-                      </div>
-                      <div className="sm:col-span-2">
-                        <label className="block text-xs font-medium text-slate-600 mb-1">Notes</label>
-                        <input className="w-full border rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" value={callForm.notes} onChange={e => setCallForm(f => ({ ...f, notes: e.target.value }))} />
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <button type="submit" disabled={callLoading} className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs px-4 py-2 rounded-lg font-semibold transition-colors">
-                        {callLoading ? "Saving…" : "Save Call"}
-                      </button>
-                      <button type="button" onClick={() => setCallLeadId(null)} className="text-xs text-slate-500 hover:text-slate-700">Cancel</button>
-                      {isQualified
-                        ? <span className="text-xs text-emerald-600 font-medium">✓ Counts as a qualified call (+1 toward target)</span>
-                        : <span className="text-xs text-slate-400">No answer / voicemail — does not count toward target</span>
-                      }
-                    </div>
-                  </form>
-                )}
 
                 {/* Expanded call history */}
                 {expandedLead === lead.id && (
@@ -337,7 +311,7 @@ export function RestaurantManager({
                           <div key={call.id} className="bg-white rounded-lg border px-3 py-2 text-xs">
                             <div className="flex items-center justify-between gap-2">
                               <span className="font-medium text-slate-700 capitalize">{call.call_type?.replace("_", " ")} · {call.outcome?.replace(/_/g, " ")}</span>
-                              <span className="text-slate-400">{call.call_date ? format(new Date(call.call_date), "dd MMM, HH:mm") : ""}</span>
+                              <span className="text-slate-400 flex items-center gap-2"><VerifyBadge call={call} />{call.call_date ? format(new Date(call.call_date), "dd MMM, HH:mm") : ""}</span>
                             </div>
                             {call.person_spoken_to && <div className="text-slate-500 mt-0.5">Spoke to: {call.person_spoken_to}</div>}
                             {call.notes && <div className="text-slate-500 mt-0.5">{call.notes}</div>}
@@ -353,6 +327,11 @@ export function RestaurantManager({
           </div>
         )}
       </div>
+
+      {sheetId && leads.find((l: any) => l.id === sheetId) && (
+        <LeadSheet lead={leads.find((l: any) => l.id === sheetId)} agentId={agentId} returnedFrom={returned}
+          onClose={() => { setSheetId(null); setReturned(null); }} />
+      )}
 
       {/* Other agents' restaurants */}
       {allClaimed.length > 0 && (

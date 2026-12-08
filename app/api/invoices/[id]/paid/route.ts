@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { recordAgentEarningsForInvoice } from "@/lib/agent-earnings";
 
 export async function POST(_req: NextRequest, { params }: { params: { id: string } }) {
   const client = createClient(
@@ -13,5 +14,6 @@ export async function POST(_req: NextRequest, { params }: { params: { id: string
     .eq("id", params.id);
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  await recordAgentEarningsForInvoice(params.id);
   return NextResponse.json({ success: true });
 }

@@ -5,6 +5,7 @@ import { renderToBuffer } from "@react-pdf/renderer";
 import { InvoicePDF } from "@/components/invoices/invoice-pdf";
 import { currencyForCountry, formatMoney } from "@/lib/money";
 import { resolveLocalAmount } from "@/lib/fx";
+import { recordAgentEarnings } from "@/lib/agent-earnings";
 
 const TIER_MONTHS: Record<string, number> = { starter: 3, basic: 1, pro: 1, premium: 1 };
 
@@ -34,17 +35,30 @@ export async function POST(_req: NextRequest, { params }: { params: { id: string
 
   if (payErr) return NextResponse.json({ error: payErr.message }, { status: 500 });
 
-  // Upgrade restaurant subscription
-  const { error: restErr } = await supabaseAdmin
-    .from("restaurants")
-    .update({
-      subscription_tier: payment.plan,
-      subscription_status: "active",
-      subscription_expires_at: expiresAt.toISOString(),
-    })
-    .eq("id", payment.restaurant_id);
+  // Upgrade restaurant subscription (a setup fee doesn't change the plan)
+  if (payment.plan !== "setup_fee") {
+    const { error: restErr } = await supabaseAdmin
+      .from("restaurants")
+      .update({
+        subscription_tier: payment.plan,
+        subscription_status: "active",
+        subscription_expires_at: expiresAt.toISOString(),
+      })
+      .eq("id", payment.restaurant_id);
 
-  if (restErr) return NextResponse.json({ error: restErr.message }, { status: 500 });
+    if (restErr) return NextResponse.json({ error: restErr.message }, { status: 500 });
+  }
+
+  // Credit the agent who referred this restaurant (bonus on first payment, 10% commission)
+  await recordAgentEarnings({
+    sourceRef: `payment:${params.id}`,
+    restaurantId: payment.restaurant_id,
+    plan: payment.plan,
+    amountUsd: payment.amount_usd,
+    amountZmw: payment.amount_zmw,
+    amountLocal: payment.amount_local,
+    currency: payment.currency,
+  });
 
   // Auto-mark linked invoice as paid if one exists
   await supabaseAdmin

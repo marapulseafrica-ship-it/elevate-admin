@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { agentMoney, zmwToAgentRate } from "@/lib/agent-money";
 import { createSupabaseServer } from "@/lib/supabase-server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { format, addMonths, setDate } from "date-fns";
@@ -13,6 +14,8 @@ export default async function AgentEarningsPage() {
   const { data: agent } = await supabaseAdmin.from("sales_agents").select("*").eq("user_id", user.id).single();
   if (!agent) redirect("/login");
 
+  const agentRate = await zmwToAgentRate(agent.country);
+  const money = (v: any) => agentMoney(v, agent.country, agentRate);
   const [summaryRes, payoutsRes, conversionsRes] = await Promise.all([
     supabaseAdmin.rpc("get_agent_earnings_summary", { p_agent_id: agent.id }),
     supabaseAdmin.from("agent_payouts").select("*").eq("agent_id", agent.id).order("month", { ascending: false }),
@@ -49,28 +52,28 @@ export default async function AgentEarningsPage() {
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         <div className="bg-white rounded-xl border p-4">
           <div className="text-xs text-slate-500 mb-1">Total Paid Out</div>
-          <div className="text-2xl font-bold text-emerald-600">K{Number(summary.paid_out ?? 0).toFixed(0)}</div>
+          <div className="text-2xl font-bold text-emerald-600">{money(summary.paid_out ?? 0)}</div>
         </div>
         <div className="bg-white rounded-xl border p-4">
           <div className="text-xs text-slate-500 mb-1">Pending Payout</div>
-          <div className="text-2xl font-bold text-amber-600">K{Number(summary.pending_payout ?? 0).toFixed(0)}</div>
+          <div className="text-2xl font-bold text-amber-600">{money(summary.pending_payout ?? 0)}</div>
         </div>
         <div className="bg-white rounded-xl border p-4 sm:col-span-1 col-span-2">
           <div className="text-xs text-slate-500 mb-1">Grand Total Earned</div>
-          <div className="text-2xl font-bold text-slate-800">K{Number(summary.grand_total ?? 0).toFixed(0)}</div>
+          <div className="text-2xl font-bold text-slate-800">{money(summary.grand_total ?? 0)}</div>
         </div>
         <div className="bg-white rounded-xl border p-4">
           <div className="text-xs text-slate-500 mb-1">Activity Fees</div>
-          <div className="text-xl font-bold text-purple-600">K{Number(summary.total_activity_fees ?? 0).toFixed(0)}</div>
+          <div className="text-xl font-bold text-purple-600">{money(summary.total_activity_fees ?? 0)}</div>
         </div>
         <div className="bg-white rounded-xl border p-4">
           <div className="text-xs text-slate-500 mb-1">Conversion Bonuses</div>
-          <div className="text-xl font-bold text-amber-600">K{Number(summary.total_bonuses ?? 0).toFixed(0)}</div>
-          <div className="text-xs text-slate-400 mt-0.5">K1,000 per activation</div>
+          <div className="text-xl font-bold text-amber-600">{money(summary.total_bonuses ?? 0)}</div>
+          <div className="text-xs text-slate-400 mt-0.5">{money(1000)} per activation</div>
         </div>
         <div className="bg-white rounded-xl border p-4">
           <div className="text-xs text-slate-500 mb-1">Total Commission</div>
-          <div className="text-xl font-bold text-blue-600">K{Number(summary.total_commission ?? 0).toFixed(0)}</div>
+          <div className="text-xl font-bold text-blue-600">{money(summary.total_commission ?? 0)}</div>
           <div className="text-xs text-slate-400 mt-0.5">10% of performance fees</div>
         </div>
       </div>
@@ -113,7 +116,7 @@ export default async function AgentEarningsPage() {
                           ))}
                         </div>
                       </td>
-                      <td className="px-5 py-3 text-sm font-semibold text-emerald-600 text-right">K{earned.toFixed(0)}</td>
+                      <td className="px-5 py-3 text-sm font-semibold text-emerald-600 text-right">{money(earned)}</td>
                     </tr>
                   );
                 })}
@@ -128,7 +131,7 @@ export default async function AgentEarningsPage() {
         <div className="bg-white rounded-xl border overflow-hidden">
           <div className="px-5 py-4 border-b">
             <h2 className="text-sm font-semibold text-slate-700">Conversion Bonuses</h2>
-            <p className="text-xs text-slate-400 mt-0.5">K1,000 bonus earned when ElevateAI receives the full Activation Fee</p>
+            <p className="text-xs text-slate-400 mt-0.5">{money(1000)} bonus when a restaurant that used your code makes its first payment</p>
           </div>
           <div className="divide-y">
             {conversions.map((c: any) => (
@@ -138,7 +141,7 @@ export default async function AgentEarningsPage() {
                   <div className="text-xs text-slate-400">{format(new Date(c.free_trial_started_at), "d MMM yyyy")}</div>
                 </div>
                 <div className="text-right">
-                  <div className="text-sm font-bold">K1,000</div>
+                  <div className="text-sm font-bold">{money(1000)}</div>
                   {c.activated_at && c.activation_bonus_paid
                     ? <span className="text-xs text-emerald-600 font-medium">Paid ✓</span>
                     : c.activated_at
@@ -175,10 +178,10 @@ export default async function AgentEarningsPage() {
                 {payouts.map((p: any) => (
                   <tr key={p.id} className="border-b last:border-0 hover:bg-slate-50">
                     <td className="px-5 py-3 text-sm font-medium">{format(new Date(p.month), "MMMM yyyy")}</td>
-                    <td className="px-5 py-3 text-sm text-right text-slate-600">K{Number(p.activity_fee ?? 0).toFixed(0)}</td>
-                    <td className="px-5 py-3 text-sm text-right text-amber-600">K{Number(p.conversion_bonuses ?? 0).toFixed(0)}</td>
-                    <td className="px-5 py-3 text-sm text-right text-blue-600">K{Number(p.commission ?? 0).toFixed(0)}</td>
-                    <td className="px-5 py-3 text-sm font-bold text-right">K{Number(p.total ?? 0).toFixed(0)}</td>
+                    <td className="px-5 py-3 text-sm text-right text-slate-600">{money(p.activity_fee ?? 0)}</td>
+                    <td className="px-5 py-3 text-sm text-right text-amber-600">{money(p.conversion_bonuses ?? 0)}</td>
+                    <td className="px-5 py-3 text-sm text-right text-blue-600">{money(p.commission ?? 0)}</td>
+                    <td className="px-5 py-3 text-sm font-bold text-right">{money(p.total ?? 0)}</td>
                     <td className="px-5 py-3">
                       <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${statusStyles[p.status] ?? "bg-slate-100 text-slate-500"}`}>{p.status}</span>
                     </td>

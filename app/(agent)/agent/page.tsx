@@ -1,4 +1,6 @@
 import { redirect } from "next/navigation";
+import { agentMoney, zmwToAgentRate } from "@/lib/agent-money";
+import { ReferralCard } from "@/components/agent/referral-card";
 import { createSupabaseServer } from "@/lib/supabase-server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { format, addDays } from "date-fns";
@@ -25,6 +27,8 @@ export default async function AgentDashboardPage() {
 
   const thisMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().slice(0, 10);
 
+  const agentRate = await zmwToAgentRate(agent.country);
+  const money = (v: any) => agentMoney(v, agent.country, agentRate);
   const [summaryRes, conversionsRes, announcementsRes, followupsRes] = await Promise.all([
     supabaseAdmin.rpc("get_agent_month_summary", { p_agent_id: agent.id }),
     supabaseAdmin.from("agent_conversions").select("*, agent_commission_records(commission_amount)").eq("agent_id", agent.id).order("created_at", { ascending: false }),
@@ -80,10 +84,19 @@ export default async function AgentDashboardPage() {
         </div>
       </div>
 
+      {agent.referral_code && <ReferralCard code={agent.referral_code} name={agent.full_name} />}
+
+      {Number(summary.pending_calls ?? 0) > 0 && (
+        <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-xl px-4 py-3">
+          {summary.pending_calls} call{summary.pending_calls > 1 ? "s were" : " was"} logged by hand and {summary.pending_calls > 1 ? "are" : "is"} waiting for ElevateAI to check.
+          Use the <b>Call</b>, <b>WhatsApp</b> or <b>I&apos;m visiting</b> buttons so calls are verified straight away.
+        </div>
+      )}
+
       {/* Call progress */}
       <div className="bg-white rounded-xl border p-5">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-sm font-semibold text-slate-700">Monthly Qualified Calls</span>
+          <span className="text-sm font-semibold text-slate-700">Verified Calls This Month</span>
           <span className="text-lg font-bold text-slate-800">{qualifiedCalls} <span className="text-slate-400 font-normal text-sm">/ 25</span></span>
         </div>
         <div className="h-3 bg-slate-100 rounded-full overflow-hidden">
@@ -97,16 +110,16 @@ export default async function AgentDashboardPage() {
         </div>
         <div className="flex justify-between text-xs text-slate-400 mt-1.5">
           <span>{pct}% of target</span>
-          <span>{qualifiedCalls >= 25 ? "✓ Full rate — K250" : `K${qualifiedCalls * 10} so far · ${25 - qualifiedCalls} more to earn K250`}</span>
+          <span>{qualifiedCalls >= 25 ? `✓ Full rate — ${money(250)}` : `${money(qualifiedCalls * 10)} so far · ${25 - qualifiedCalls} more to earn ${money(250)}`}</span>
         </div>
       </div>
 
       {/* Earnings cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <StatCard label="Activity Fee" value={`K${Number(activityFee).toFixed(0)}`} sub={qualifiedCalls >= 25 ? "Full rate" : `K10 × ${qualifiedCalls}`} accent="text-purple-600" />
-        <StatCard label="Conversion Bonuses" value={`K${Number(bonuses).toFixed(0)}`} sub={`${activatedCount} activation${activatedCount !== 1 ? "s" : ""}`} accent="text-amber-600" />
-        <StatCard label="Commission" value={`K${Number(commission).toFixed(0)}`} sub="10% of perf fees" accent="text-blue-600" />
-        <StatCard label="Total This Month" value={`K${Number(totalEarnings).toFixed(0)}`} accent="text-emerald-600" />
+        <StatCard label="Activity Fee" value={money(activityFee)} sub={qualifiedCalls >= 25 ? "Full rate" : `${money(10)} × ${qualifiedCalls}`} accent="text-purple-600" />
+        <StatCard label="Conversion Bonuses" value={money(bonuses)} sub={`${activatedCount} activation${activatedCount !== 1 ? "s" : ""}`} accent="text-amber-600" />
+        <StatCard label="Commission" value={money(commission)} sub="10% of perf fees" accent="text-blue-600" />
+        <StatCard label="Total This Month" value={money(totalEarnings)} accent="text-emerald-600" />
       </div>
 
       {/* Restaurant counts */}
@@ -159,7 +172,7 @@ export default async function AgentDashboardPage() {
                       <div key={m} className={`w-5 h-5 rounded text-[9px] flex items-center justify-center font-bold ${m <= paidMonths ? "bg-emerald-500 text-white" : "bg-slate-100 text-slate-300"}`}>{m}</div>
                     ))}
                   </div>
-                  <div className="text-sm font-semibold text-emerald-600 shrink-0">K{commEarned.toFixed(0)}</div>
+                  <div className="text-sm font-semibold text-emerald-600 shrink-0">{money(commEarned)}</div>
                 </div>
               );
             })}
@@ -190,9 +203,9 @@ export default async function AgentDashboardPage() {
         <h2 className="text-sm font-semibold text-slate-700 mb-3">Your Agreement Terms</h2>
         <div className="grid sm:grid-cols-2 gap-2 text-xs text-slate-600">
           <div className="flex gap-2"><span className="text-purple-500 shrink-0">▸</span>List up to 25 restaurants per month</div>
-          <div className="flex gap-2"><span className="text-purple-500 shrink-0">▸</span>K250 activity fee for 25+ qualified calls</div>
-          <div className="flex gap-2"><span className="text-purple-500 shrink-0">▸</span>K10 per call if under 25 calls</div>
-          <div className="flex gap-2"><span className="text-purple-500 shrink-0">▸</span>K1,000 bonus when a restaurant activates</div>
+          <div className="flex gap-2"><span className="text-purple-500 shrink-0">▸</span>{money(250)} activity fee for 25+ verified calls</div>
+          <div className="flex gap-2"><span className="text-purple-500 shrink-0">▸</span>{money(10)} per verified call if under 25</div>
+          <div className="flex gap-2"><span className="text-purple-500 shrink-0">▸</span>{money(1000)} bonus when a restaurant you signed up pays</div>
           <div className="flex gap-2"><span className="text-purple-500 shrink-0">▸</span>10% commission on perf fee (5 paid months)</div>
           <div className="flex gap-2"><span className="text-purple-500 shrink-0">▸</span>Statement by 5th · Payment by 10th</div>
         </div>

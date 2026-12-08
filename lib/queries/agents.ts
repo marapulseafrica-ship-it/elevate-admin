@@ -10,10 +10,35 @@ export async function getAllAgents() {
   return data ?? [];
 }
 
+// One row per agent. Calls = verified conversations this month (max 1 per restaurant per day).
 export async function getAgentsOverview() {
   noStore();
-  const { data } = await supabaseAdmin.rpc("get_agents_admin_overview");
-  return (data ?? []) as any[];
+  const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+  const [agentsRes, leadsRes, callsRes, convRes, payRes] = await Promise.all([
+    supabaseAdmin.from("sales_agents").select("id, full_name, phone, is_active").order("full_name"),
+    supabaseAdmin.from("agent_leads").select("agent_id, month, updated_at"),
+    supabaseAdmin.from("agent_calls").select("agent_id, lead_id, call_date, outcome, verify_status"),
+    supabaseAdmin.from("agent_conversions").select("agent_id, activated_at"),
+    supabaseAdmin.from("agent_payouts").select("agent_id, total, status"),
+  ]);
+  const leads = leadsRes.data ?? [], calls = callsRes.data ?? [], convs = convRes.data ?? [], pays = payRes.data ?? [];
+  const real = (c: any) => !["no_answer", "voicemail"].includes(c.outcome);
+  return (agentsRes.data ?? []).map((a: any) => {
+    const myCalls = calls.filter((c: any) => c.agent_id === a.id);
+    const counted = new Set(myCalls
+      .filter((c: any) => real(c) && ["auto", "verified"].includes(c.verify_status) && new Date(c.call_date) >= monthStart)
+      .map((c: any) => `${c.lead_id}|${String(c.call_date).slice(0, 10)}`));
+    const myPays = pays.filter((p: any) => p.agent_id === a.id);
+    return {
+      agent_id: a.id, full_name: a.full_name, phone: a.phone, is_active: a.is_active,
+      month_leads: leads.filter((l: any) => l.agent_id === a.id && new Date(l.month) >= monthStart).length,
+      month_calls: counted.size,
+      pending_calls: myCalls.filter((c: any) => real(c) && c.verify_status === "pending").length,
+      total_conversions: convs.filter((c: any) => c.agent_id === a.id && c.activated_at).length,
+      unpaid_total: myPays.filter((p: any) => ["pending", "approved"].includes(p.status)).reduce((t: number, p: any) => t + Number(p.total), 0),
+      lifetime_earned: myPays.filter((p: any) => p.status === "paid").reduce((t: number, p: any) => t + Number(p.total), 0),
+    };
+  });
 }
 
 export async function getAllAgentLeads() {

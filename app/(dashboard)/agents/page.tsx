@@ -21,19 +21,22 @@ export default async function AgentsPage() {
   const signupUrl = `${process.env.NEXT_PUBLIC_ADMIN_URL ?? "https://elevate-admin-1uvf.vercel.app"}/agent-signup`;
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-start justify-between">
+    <div className="p-4 sm:p-6 space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-slate-800">Sales Agents</h1>
           <p className="text-sm text-slate-500 mt-0.5">
             {stats.active_agents} active · {stats.month_leads} restaurants listed this month · {stats.month_calls} qualified calls
           </p>
         </div>
-        <div className="text-right">
+        <div className="sm:text-right">
           <div className="text-xs text-slate-500 mb-1">Agent signup link</div>
           <code className="text-xs bg-slate-100 border rounded px-2 py-1 text-slate-700 font-mono select-all">
             {signupUrl}
           </code>
+          <div className="mt-2">
+            <a href="/agents/payouts" className="inline-block bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold px-4 py-2 rounded-lg">Pay agents →</a>
+          </div>
         </div>
       </div>
 

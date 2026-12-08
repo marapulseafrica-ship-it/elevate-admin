@@ -8,6 +8,7 @@ import { Briefcase } from "lucide-react";
 export default function AgentSignupPage() {
   const [fullName, setFullName] = useState("");
   const [nrc, setNrc] = useState("");
+  const [country, setCountry] = useState<"ZM" | "UG">("ZM");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
   const [email, setEmail] = useState("");
@@ -35,6 +36,7 @@ export default function AgentSignupPage() {
       phone: phone.trim() || null,
       address: address.trim() || null,
       email: email.trim(),
+      country,
       contract_signed_at: new Date().toISOString(),
     });
 
@@ -67,7 +69,14 @@ export default function AgentSignupPage() {
             <input className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500" placeholder="Your full legal name" value={fullName} onChange={e => setFullName(e.target.value)} required />
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">NRC Number</label>
+            <label className="block text-sm font-medium text-slate-700 mb-1">Country *</label>
+            <select className="w-full border rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-purple-500" value={country} onChange={e => setCountry(e.target.value as "ZM" | "UG")}>
+              <option value="ZM">🇿🇲 Zambia (paid in ZMW)</option>
+              <option value="UG">🇺🇬 Uganda (paid in UGX)</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-1">{country === "UG" ? "National ID (NIN)" : "NRC Number"}</label>
             <input className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500" placeholder="123456/78/9" value={nrc} onChange={e => setNrc(e.target.value)} />
           </div>
           <div>
