@@ -1,3 +1,4 @@
+import { SignOutButton } from "@/components/agent/sign-out-button";
 import { redirect } from "next/navigation";
 import { createSupabaseServer } from "@/lib/supabase-server";
 import { supabaseAdmin } from "@/lib/supabase";
@@ -32,6 +33,7 @@ export default async function AgentLayout({ children }: { children: React.ReactN
               <p className="text-sm text-slate-600">Thanks for signing up, {agent.full_name}! The ElevateAI team will review your details and activate your account. You&apos;ll be able to log in to the agent portal once you&apos;re approved.</p>
             </>
           )}
+          <SignOutButton />
         </div>
       </div>
     );
