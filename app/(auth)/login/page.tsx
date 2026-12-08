@@ -11,7 +11,13 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("error") === "not_admin") {
+    const params = new URLSearchParams(window.location.search);
+    const e = params.get("e");
+    if (e === "invalid") setError("Wrong email or password. Please try again.");
+    if (e === "missing") setError("Please enter your email and password.");
+    if (e === "not_allowed") setError("That account doesn't have access here. Use an admin or agent account.");
+    if (e) window.history.replaceState(null, "", "/login");
+    if (params.get("error") === "not_admin") {
       setError("That account doesn't have admin access. Sign in with an admin or agent account.");
       // Sign the old account out, then clean the address so it never signs anyone out again
       createSupabaseBrowser().auth.signOut().finally(() => {
@@ -20,24 +26,10 @@ export default function LoginPage() {
     }
   }, []);
 
-  async function handleLogin(e: React.FormEvent) {
-    e.preventDefault();
+  // The form posts straight to the server (/api/auth/login), which signs in and redirects.
+  // No client-side navigation, so it works on every phone browser.
+  function handleSubmit() {
     setLoading(true);
-    setError(null);
-    try {
-      const supabase = createSupabaseBrowser();
-      const { error: authError } = await supabase.auth.signInWithPassword({ email, password });
-      if (authError) {
-        setError(authError.message === "Invalid login credentials" ? "Wrong email or password. Please try again." : authError.message);
-        return;
-      }
-      // Full page load (not a client-side switch) so no cached "go to login" redirect is reused
-      window.location.assign("/");
-    } catch (err: any) {
-      setError(err?.message ?? "Login failed. Check Supabase env vars are set in Vercel.");
-    } finally {
-      setLoading(false);
-    }
   }
 
   return (
@@ -53,13 +45,15 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <form onSubmit={handleLogin} className="bg-slate-800 rounded-2xl p-6 space-y-4 border border-slate-700">
+        <form method="POST" action="/api/auth/login" onSubmit={handleSubmit} className="bg-slate-800 rounded-2xl p-6 space-y-4 border border-slate-700">
           <h2 className="text-white font-semibold text-lg mb-2">Sign in</h2>
 
           <div className="space-y-1.5">
             <label className="text-xs font-medium text-slate-400">Email</label>
             <input
               type="email"
+              name="email"
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
@@ -72,6 +66,8 @@ export default function LoginPage() {
             <label className="text-xs font-medium text-slate-400">Password</label>
             <input
               type="password"
+              name="password"
+              autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
@@ -84,11 +80,10 @@ export default function LoginPage() {
 
           <button
             type="submit"
-            disabled={loading}
             className="w-full py-2.5 bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-lg text-sm transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
           >
             {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-            Sign in
+            {loading ? "Signing in…" : "Sign in"}
           </button>
         </form>
       </div>
