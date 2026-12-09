@@ -88,7 +88,7 @@ export async function generatePayouts(month: string) {
       activity_fee: sum.activity_fee ?? 0,
       conversion_bonuses: sum.bonuses_this_month ?? 0,
       commission: sum.commission_this_month ?? 0,
-      total,
+      // "total" is calculated by the database (activity + bonuses + commission)
       currency: agentCurrency(a.country),
       total_local: agentAmount(total, a.country, rate),
       exchange_rate: rate,
