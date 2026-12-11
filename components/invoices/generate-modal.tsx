@@ -5,10 +5,12 @@ import { X, Building2, UserPlus } from "lucide-react";
 import { createInvoice } from "@/app/actions/invoices";
 import { toast } from "sonner";
 
-const PLANS = ["starter", "basic", "pro", "premium", "setup_fee"];
-const PLAN_PRICES: Record<string, number> = { starter: 15, basic: 25, pro: 45, premium: 80, setup_fee: 50 };
+const PLANS = ["basic", "pro", "premium", "setup_fee"];
+const PLAN_PRICES: Record<string, number> = { basic: 20, pro: 40, premium: 80, setup_fee: 50 };
+// One-time WhatsApp + email setup: $25 Uganda, $50 Zambia
+const setupFeeFor = (currency: string) => (currency === "UGX" ? 25 : 50);
 const PLAN_LABELS: Record<string, string> = {
-  starter: "Starter", basic: "Basic", pro: "Pro", premium: "Premium", setup_fee: "Setup Fee (one-time)",
+  starter: "Starter", basic: "Basic", pro: "Pro", premium: "Premium", setup_fee: "WhatsApp & email setup (one-time)",
 };
 const CURRENCIES = ["ZMW", "UGX"] as const;
 const currencyForCountry = (c?: string | null) => ((c ?? "ZM").toUpperCase() === "UG" ? "UGX" : "ZMW");
@@ -26,7 +28,7 @@ export function GenerateModal({ restaurants }: { restaurants: { id: string; name
     clientName: "",
     clientEmail: "",
     plan: "basic",
-    amount_usd: "25",
+    amount_usd: "20",
     amount_local: "",
     currency: "ZMW",
     notes: "",
@@ -55,9 +57,8 @@ export function GenerateModal({ restaurants }: { restaurants: { id: string; name
   }, [rate, form.amount_usd, form.currency, localEdited]);
 
   function handlePlanChange(plan: string) {
-    const usd = PLAN_PRICES[plan] ?? 25;
     setLocalEdited(false);
-    setForm((f) => ({ ...f, plan, amount_usd: String(usd) }));
+    setForm((f) => ({ ...f, plan, amount_usd: String(plan === "setup_fee" ? setupFeeFor(f.currency) : PLAN_PRICES[plan] ?? 20) }));
   }
 
   function handleModeChange(mode: ClientMode) {
@@ -71,7 +72,7 @@ export function GenerateModal({ restaurants }: { restaurants: { id: string; name
     setError(null);
     setClientMode("existing");
     setLocalEdited(false);
-    setForm({ restaurantId: "", clientName: "", clientEmail: "", plan: "basic", amount_usd: "25", amount_local: "", currency: "ZMW", notes: "", due_at: "" });
+    setForm({ restaurantId: "", clientName: "", clientEmail: "", plan: "basic", amount_usd: "20", amount_local: "", currency: "ZMW", notes: "", due_at: "" });
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -170,7 +171,10 @@ export function GenerateModal({ restaurants }: { restaurants: { id: string; name
                 onChange={(e) => {
                   const r = restaurants.find((x) => x.id === e.target.value);
                   setLocalEdited(false);
-                  setForm((f) => ({ ...f, restaurantId: e.target.value, currency: currencyForCountry(r?.country) }));
+                  setForm((f) => {
+                    const currency = currencyForCountry(r?.country);
+                    return { ...f, restaurantId: e.target.value, currency, amount_usd: f.plan === "setup_fee" ? String(setupFeeFor(currency)) : f.amount_usd };
+                  });
                 }}
                 className="w-full border rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-purple-400"
               >

@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PauseCircle, PlayCircle, TrendingUp } from "lucide-react";
 
-const TIERS = ["starter", "basic", "pro", "premium"];
+const TIERS = ["basic", "pro", "premium"];
 
 export function RestaurantActions({ restaurant }: { restaurant: any }) {
   const router = useRouter();

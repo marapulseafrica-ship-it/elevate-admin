@@ -7,7 +7,7 @@ import { currencyForCountry, formatMoney } from "@/lib/money";
 import { resolveLocalAmount } from "@/lib/fx";
 import { recordAgentEarnings } from "@/lib/agent-earnings";
 
-const TIER_MONTHS: Record<string, number> = { starter: 3, basic: 1, pro: 1, premium: 1 };
+const TIER_MONTHS: Record<string, number> = { basic: 1, pro: 1, premium: 1 };
 
 export async function POST(_req: NextRequest, { params }: { params: { id: string } }) {
   const { data: payment, error: fetchError } = await supabaseAdmin
@@ -100,7 +100,8 @@ export async function POST(_req: NextRequest, { params }: { params: { id: string
 
   // Email restaurant owner with receipt attached
   if (restaurant?.email) {
-    const planLabel = payment.plan.charAt(0).toUpperCase() + payment.plan.slice(1);
+    const isSetup = payment.plan === "setup_fee";
+    const planLabel = isSetup ? "WhatsApp & email setup" : payment.plan.charAt(0).toUpperCase() + payment.plan.slice(1);
     const paidLabel = formatMoney(local.amount, local.currency);
 
     const attachments = receiptBuffer
@@ -109,27 +110,27 @@ export async function POST(_req: NextRequest, { params }: { params: { id: string
 
     await sendEmail(
       restaurant.email,
-      `Payment confirmed — Your ${planLabel} subscription is now active`,
+      isSetup ? "Payment confirmed — we'll set up your WhatsApp & email" : `Payment confirmed — Your ${planLabel} subscription is now active`,
       `<div style="font-family:sans-serif;max-width:520px;margin:auto;padding:32px 16px;">
         <h2 style="color:#1e293b;margin-bottom:4px;">Payment Confirmed ✓</h2>
         <p style="color:#64748b;font-size:14px;margin-bottom:20px;">
-          Your payment has been verified and your subscription is now active.
+          ${isSetup ? "Your payment has been verified. We'll contact you on WhatsApp shortly to connect your WhatsApp Business number and email." : "Your payment has been verified and your subscription is now active."}
           ${receiptBuffer ? "Please find your receipt attached to this email." : ""}
         </p>
         <table style="width:100%;font-size:14px;border-collapse:collapse;">
           <tr><td style="padding:8px 0;color:#64748b;border-bottom:1px solid #f1f5f9;">Restaurant</td>
               <td style="padding:8px 0;font-weight:600;text-align:right;border-bottom:1px solid #f1f5f9;">${restaurant.name}</td></tr>
           <tr><td style="padding:8px 0;color:#64748b;border-bottom:1px solid #f1f5f9;">Plan</td>
-              <td style="padding:8px 0;font-weight:600;text-align:right;border-bottom:1px solid #f1f5f9;text-transform:capitalize;">${payment.plan}</td></tr>
+              <td style="padding:8px 0;font-weight:600;text-align:right;border-bottom:1px solid #f1f5f9;text-transform:capitalize;">${planLabel}</td></tr>
           <tr><td style="padding:8px 0;color:#64748b;border-bottom:1px solid #f1f5f9;">Amount paid</td>
               <td style="padding:8px 0;font-weight:600;text-align:right;border-bottom:1px solid #f1f5f9;">${paidLabel}</td></tr>
           <tr><td style="padding:8px 0;color:#64748b;border-bottom:1px solid #f1f5f9;">Receipt #</td>
               <td style="padding:8px 0;font-weight:600;text-align:right;border-bottom:1px solid #f1f5f9;font-family:monospace;">${receiptInvoice.invoice_number}</td></tr>
-          <tr><td style="padding:8px 0;color:#64748b;">Expires</td>
-              <td style="padding:8px 0;font-weight:600;text-align:right;">${expiryStr}</td></tr>
+          ${isSetup ? "" : `<tr><td style="padding:8px 0;color:#64748b;">Expires</td>
+              <td style="padding:8px 0;font-weight:600;text-align:right;">${expiryStr}</td></tr>`}
         </table>
         <p style="margin-top:24px;font-size:13px;color:#64748b;">
-          Log in to your dashboard to access all features of your ${planLabel} plan.
+          ${isSetup ? "Have your Facebook login and your domain login ready." : `Log in to your dashboard to access all features of your ${planLabel} plan.`}
         </p>
         <p style="font-size:13px;color:#94a3b8;margin-top:16px;">— Elevate CRM Team</p>
       </div>`,

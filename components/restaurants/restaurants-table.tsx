@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { format, differenceInDays } from "date-fns";
 import { ChevronRight, PauseCircle, PlayCircle, Loader2 } from "lucide-react";
 
-const TIERS = ["starter", "basic", "pro", "premium"];
+const TIERS = ["basic", "pro", "premium"];
 
 interface Restaurant {
   id: string; name: string; email: string; subscription_tier: string;

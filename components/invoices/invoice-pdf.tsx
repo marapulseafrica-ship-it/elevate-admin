@@ -152,7 +152,7 @@ const PLAN_DESC: Record<string, string> = {
   basic:   "Basic Plan — Monthly Subscription",
   pro:     "Pro Plan — Monthly Subscription",
   premium: "Premium Plan — Monthly Subscription",
-  setup_fee: "Setup Fee — One-time Onboarding",
+  setup_fee: "WhatsApp & Email Setup — One-time Service",
 };
 
 export function InvoicePDF({ invoice, restaurant, zmwRate, type = "invoice" }: InvoicePDFProps) {

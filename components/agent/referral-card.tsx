@@ -6,7 +6,7 @@ import { Copy, Check, Share2 } from "lucide-react";
 export function ReferralCard({ code, name }: { code: string; name: string }) {
   const link = `https://elevate-crm-gamma.vercel.app/signup?ref=${code}`;
   const [copied, setCopied] = useState<string | null>(null);
-  const msg = `Hi! I'm ${name} from ElevateAI. Sign up your restaurant here (3 months free): ${link}`;
+  const msg = `Hi! I'm ${name} from ElevateAI. Sign up your restaurant here (first month free): ${link}`;
 
   function copy(text: string, what: string) {
     navigator.clipboard?.writeText(text).then(() => { setCopied(what); setTimeout(() => setCopied(null), 2000); });
