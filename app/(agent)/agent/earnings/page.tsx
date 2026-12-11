@@ -19,7 +19,7 @@ export default async function AgentEarningsPage() {
   const [summaryRes, payoutsRes, conversionsRes] = await Promise.all([
     supabaseAdmin.rpc("get_agent_earnings_summary", { p_agent_id: agent.id }),
     supabaseAdmin.from("agent_payouts").select("*").eq("agent_id", agent.id).order("month", { ascending: false }),
-    supabaseAdmin.from("agent_conversions").select("*, agent_commission_records(*)").eq("agent_id", agent.id).order("created_at", { ascending: false }),
+    supabaseAdmin.from("agent_conversions").select("*, restaurants(name), agent_commission_records(*)").eq("agent_id", agent.id).order("created_at", { ascending: false }),
   ]);
 
   const summary = summaryRes.data as any ?? {};
@@ -67,14 +67,9 @@ export default async function AgentEarningsPage() {
           <div className="text-xl font-bold text-purple-600">{money(summary.total_activity_fees ?? 0)}</div>
         </div>
         <div className="bg-white rounded-xl border p-4">
-          <div className="text-xs text-slate-500 mb-1">Conversion Bonuses</div>
-          <div className="text-xl font-bold text-amber-600">{money(summary.total_bonuses ?? 0)}</div>
-          <div className="text-xs text-slate-400 mt-0.5">{money(1000)} per activation</div>
-        </div>
-        <div className="bg-white rounded-xl border p-4">
           <div className="text-xs text-slate-500 mb-1">Total Commission</div>
           <div className="text-xl font-bold text-blue-600">{money(summary.total_commission ?? 0)}</div>
-          <div className="text-xs text-slate-400 mt-0.5">10% of performance fees</div>
+          <div className="text-xs text-slate-400 mt-0.5">10% of each subscription payment, first 5 months</div>
         </div>
       </div>
 
@@ -126,27 +121,23 @@ export default async function AgentEarningsPage() {
         </div>
       )}
 
-      {/* Conversion bonus tracker */}
+      {/* Restaurants that signed up with your code */}
       {conversions.length > 0 && (
         <div className="bg-white rounded-xl border overflow-hidden">
           <div className="px-5 py-4 border-b">
-            <h2 className="text-sm font-semibold text-slate-700">Conversion Bonuses</h2>
-            <p className="text-xs text-slate-400 mt-0.5">{money(1000)} bonus when a restaurant that used your code makes its first payment</p>
+            <h2 className="text-sm font-semibold text-slate-700">Restaurants you signed up</h2>
+            <p className="text-xs text-slate-400 mt-0.5">You earn 10% of each subscription payment for their first 5 paid months</p>
           </div>
           <div className="divide-y">
             {conversions.map((c: any) => (
               <div key={c.id} className="px-5 py-3 flex items-center justify-between">
                 <div>
-                  <div className="text-sm font-medium text-slate-800">{c.restaurant_id ?? "Restaurant"}</div>
-                  <div className="text-xs text-slate-400">{format(new Date(c.free_trial_started_at), "d MMM yyyy")}</div>
+                  <div className="text-sm font-medium text-slate-800">{c.restaurants?.name ?? "Restaurant"}</div>
+                  <div className="text-xs text-slate-400">Signed up {format(new Date(c.free_trial_started_at), "d MMM yyyy")}</div>
                 </div>
                 <div className="text-right">
-                  <div className="text-sm font-bold">{money(1000)}</div>
-                  {c.activated_at && c.activation_bonus_paid
-                    ? <span className="text-xs text-emerald-600 font-medium">Paid ✓</span>
-                    : c.activated_at
-                    ? <span className="text-xs text-amber-600 font-medium">Activated · Pending payment</span>
-                    : <span className="text-xs text-slate-400">Pending activation</span>}
+                  <div className="text-sm font-bold">{money(c.total_commission_earned ?? 0)}</div>
+                  <span className="text-xs text-slate-500">{c.activated_at ? `${c.paid_months ?? 0}/5 paid months` : "On free trial"}</span>
                 </div>
               </div>
             ))}
@@ -163,12 +154,11 @@ export default async function AgentEarningsPage() {
           <div className="px-5 py-10 text-center text-sm text-slate-400">No payouts yet — your first statement arrives by the 5th of next month.</div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[600px]">
+            <table className="w-full min-w-[480px]">
               <thead>
                 <tr className="border-b text-xs text-slate-500 uppercase bg-slate-50">
                   <th className="text-left font-medium px-5 py-3">Month</th>
                   <th className="text-right font-medium px-5 py-3">Activity</th>
-                  <th className="text-right font-medium px-5 py-3">Bonuses</th>
                   <th className="text-right font-medium px-5 py-3">Commission</th>
                   <th className="text-right font-medium px-5 py-3 font-bold">Total</th>
                   <th className="text-left font-medium px-5 py-3">Status</th>
@@ -179,7 +169,6 @@ export default async function AgentEarningsPage() {
                   <tr key={p.id} className="border-b last:border-0 hover:bg-slate-50">
                     <td className="px-5 py-3 text-sm font-medium">{format(new Date(p.month), "MMMM yyyy")}</td>
                     <td className="px-5 py-3 text-sm text-right text-slate-600">{money(p.activity_fee ?? 0)}</td>
-                    <td className="px-5 py-3 text-sm text-right text-amber-600">{money(p.conversion_bonuses ?? 0)}</td>
                     <td className="px-5 py-3 text-sm text-right text-blue-600">{money(p.commission ?? 0)}</td>
                     <td className="px-5 py-3 text-sm font-bold text-right">{money(p.total ?? 0)}</td>
                     <td className="px-5 py-3">

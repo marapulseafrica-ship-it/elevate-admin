@@ -55,7 +55,6 @@ export default async function AgentDashboardPage() {
 
   const qualifiedCalls = summary.qualified_calls ?? 0;
   const activityFee = summary.activity_fee ?? 0;
-  const bonuses = summary.bonuses_this_month ?? 0;
   const commission = summary.commission_this_month ?? 0;
   const totalEarnings = summary.total_earnings_this_month ?? 0;
   const leadsCount = summary.leads_submitted ?? 0;
@@ -126,10 +125,9 @@ export default async function AgentDashboardPage() {
       </div>
 
       {/* Earnings cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         <StatCard label="Activity Fee" value={money(activityFee)} sub={qualifiedCalls >= 25 ? "Full rate" : `${money(10)} × ${qualifiedCalls}`} accent="text-purple-600" />
-        <StatCard label="Conversion Bonuses" value={money(bonuses)} sub={`${activatedCount} activation${activatedCount !== 1 ? "s" : ""}`} accent="text-amber-600" />
-        <StatCard label="Commission" value={money(commission)} sub="10% of perf fees" accent="text-blue-600" />
+        <StatCard label="Commission" value={money(commission)} sub="10% of subscriptions, first 5 months" accent="text-blue-600" />
         <StatCard label="Total This Month" value={money(totalEarnings)} accent="text-emerald-600" />
       </div>
 
@@ -216,7 +214,6 @@ export default async function AgentDashboardPage() {
           <div className="flex gap-2"><span className="text-purple-500 shrink-0">▸</span>List up to 25 restaurants per month</div>
           <div className="flex gap-2"><span className="text-purple-500 shrink-0">▸</span>{money(250)} activity fee for 25+ verified calls</div>
           <div className="flex gap-2"><span className="text-purple-500 shrink-0">▸</span>{money(10)} per verified call if under 25</div>
-          <div className="flex gap-2"><span className="text-purple-500 shrink-0">▸</span>{money(1000)} bonus when a restaurant you signed up pays</div>
           <div className="flex gap-2"><span className="text-purple-500 shrink-0">▸</span>10% commission on perf fee (5 paid months)</div>
           <div className="flex gap-2"><span className="text-purple-500 shrink-0">▸</span>Statement by 5th · Payment by 10th</div>
         </div>

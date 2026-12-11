@@ -49,7 +49,7 @@ export async function POST(_req: NextRequest, { params }: { params: { id: string
     if (restErr) return NextResponse.json({ error: restErr.message }, { status: 500 });
   }
 
-  // Credit the agent who referred this restaurant (bonus on first payment, 10% commission)
+  // Credit the agent who referred this restaurant (10% commission on subscription payments)
   await recordAgentEarnings({
     sourceRef: `payment:${params.id}`,
     restaurantId: payment.restaurant_id,

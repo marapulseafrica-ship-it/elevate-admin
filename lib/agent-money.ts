@@ -1,4 +1,4 @@
-// Agent earnings are kept in Zambian Kwacha (the scheme's base: K10/call, K1,000 bonus).
+// Agent earnings are kept in Zambian Kwacha (the scheme's base: K10 per verified call).
 // Ugandan agents see and are paid the UGX equivalent at today's rate.
 import { getUsdRate, roundLocal } from "@/lib/fx";
 

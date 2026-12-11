@@ -24,7 +24,7 @@ export function ReferralCard({ code, name }: { code: string; name: string }) {
         </button>
       </div>
       <p className="text-sm text-purple-100">
-        Restaurants must sign up with your link or code — that&apos;s how you get credit, your bonus and commission. No code, no credit.
+        Restaurants must sign up with your link or code — that&apos;s how you get credit and your commission. No code, no credit.
       </p>
       <div className="flex flex-col sm:flex-row gap-2">
         <a href={`https://wa.me/?text=${encodeURIComponent(msg)}`} target="_blank" rel="noreferrer"

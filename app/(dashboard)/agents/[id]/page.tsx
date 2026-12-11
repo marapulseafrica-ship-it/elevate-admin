@@ -198,7 +198,7 @@ export default async function AgentDetailPage({ params }: { params: { id: string
       <Card className="p-0 bg-white overflow-hidden">
         <div className="px-5 py-4 border-b">
           <h2 className="font-semibold text-slate-800">Signed-up restaurants (referral code)</h2>
-          <p className="text-xs text-slate-400">Bonus is earned on the first payment; 10% commission on the first 5 paid months.</p>
+          <p className="text-xs text-slate-400">The agent earns 10% commission on each subscription payment for the first 5 paid months.</p>
         </div>
         {conversions.length === 0 ? <p className="px-5 py-8 text-center text-sm text-slate-400">None yet.</p> : (
           <div className="divide-y">
@@ -216,7 +216,6 @@ export default async function AgentDetailPage({ params }: { params: { id: string
                     </div>
                   </div>
                   <div className="text-right text-xs">
-                    <div>Bonus: <b>{c.activated_at ? money(1000) : "—"}</b> {c.activated_at ? (c.activation_bonus_paid ? "· paid" : "· owed") : ""}</div>
                     <div>Commission: <b>{money(comm)}</b></div>
                   </div>
                 </div>

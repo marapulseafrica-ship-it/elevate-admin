@@ -25,7 +25,6 @@ export function AgentPayoutsTable({ payouts }: { payouts: any[] }) {
             <th className="text-left font-medium px-6 py-3">Month</th>
             <th className="text-left font-medium px-6 py-3">Agent</th>
             <th className="text-right font-medium px-6 py-3">Activity Fee</th>
-            <th className="text-right font-medium px-6 py-3">Bonuses</th>
             <th className="text-right font-medium px-6 py-3">Commission</th>
             <th className="text-right font-medium px-6 py-3">Total</th>
             <th className="text-left font-medium px-6 py-3">Status</th>
@@ -40,9 +39,6 @@ export function AgentPayoutsTable({ payouts }: { payouts: any[] }) {
               <td className="px-6 py-3 text-sm text-slate-600">{p.agent_name}</td>
               <td className="px-6 py-3 text-sm text-right text-slate-700">
                 K{Number(p.activity_fee ?? 0).toFixed(0)}
-              </td>
-              <td className="px-6 py-3 text-sm text-right text-amber-600">
-                K{Number(p.conversion_bonus ?? 0).toFixed(0)}
               </td>
               <td className="px-6 py-3 text-sm text-right text-purple-600">
                 K{Number(p.commission_total ?? 0).toFixed(0)}

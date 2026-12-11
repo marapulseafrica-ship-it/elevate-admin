@@ -74,7 +74,6 @@ export default async function AgentPayoutsPage({ searchParams }: { searchParams:
 
               <div className="text-sm divide-y">
                 <Row label={`Activity fee · ${sum.qualified_calls ?? 0} verified calls`} value={agentMoney(sum.activity_fee, agent.country, r)} />
-                <Row label="Activation bonuses" value={agentMoney(sum.bonuses_this_month, agent.country, r)} />
                 <Row label="Commission (10%)" value={agentMoney(sum.commission_this_month, agent.country, r)} />
                 <Row label="Total" value={agentMoney(total, agent.country, r)} bold />
               </div>

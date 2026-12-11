@@ -115,7 +115,7 @@ export default async function AgentsPage() {
       <Card className="p-0 overflow-hidden">
         <div className="px-6 py-4 border-b">
           <h2 className="text-base font-semibold">Conversions & Commission</h2>
-          <p className="text-xs text-slate-400 mt-0.5">Free trial → activation (K1,000 bonus) → 5 paid months (10% commission each)</p>
+          <p className="text-xs text-slate-400 mt-0.5">Free month → first payment → 10% commission on the first 5 paid months</p>
         </div>
         <AgentConversionsTable conversions={conversions} />
       </Card>

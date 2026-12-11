@@ -28,7 +28,6 @@ const resources = [
     category: "Your Agreement",
     items: [
       { title: "Activity Fee", desc: "K250/month for 25+ qualified calls. K10 per call if under 25." },
-      { title: "Conversion Bonus", desc: "K1,000 per restaurant that activates after the free trial (paid once ElevateAI receives the Activation Fee)." },
       { title: "Performance Commission", desc: "10% of the monthly Performance Fee actually received from your restaurants, for the first 5 paid months per restaurant." },
       { title: "Payment Schedule", desc: "Statement sent by the 5th of each month. Payment made by the 10th via Airtel Money, MTN MoMo, or bank transfer." },
       { title: "Monthly List Rules", desc: "Up to 25 restaurants per month. First-submitted wins — if another agent claimed a restaurant first, you cannot submit it. No duplicates across agents." },

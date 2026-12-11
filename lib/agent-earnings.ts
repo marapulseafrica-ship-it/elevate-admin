@@ -1,4 +1,4 @@
-// Records an agent's activation bonus / commission when ElevateAI receives money
+// Records an agent's commission (and marks the restaurant activated) when ElevateAI receives money
 // from a restaurant the agent referred. Safe to call more than once per payment.
 import { supabaseAdmin } from "@/lib/supabase";
 import { getUsdRate } from "@/lib/fx";
